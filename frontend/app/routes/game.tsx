@@ -1,51 +1,63 @@
-import { useState, useEffect, useRef } from "react";
-import { useParams, useSearchParams } from "react-router";
-import socket from "../socket";
-import ProtectedRoute from "~/protectedRoute";
+import { useState, useEffect, useRef } from "react"
+import { useParams, useSearchParams } from "react-router"
+import createSocket from "../socket"
+import ProtectedRoute from "~/protectedRoute"
 
 export default function Game() {
-  const { roomId } = useParams();
-  const [searchParams] = useSearchParams();
-  const username = searchParams.get("username");
-  const [camelPosition, setCamelPosition] = useState(0);
-  const totalSpaces = 8;
-  const hasJoined = useRef(false);
+  const { roomId } = useParams()
+  const [searchParams] = useSearchParams()
+  const username = searchParams.get("username")
+  const [camelPosition, setCamelPosition] = useState(0)
+  const totalSpaces = 8
+  const socketRef = useRef<any>(null)
 
   useEffect(() => {
-    // Sync initial game state sent by server when joining
-    const handleUpdateGameState = ({ gameState }: { gameState: { camelPosition: number } }) => {
-      if (gameState) setCamelPosition(gameState.camelPosition);
-    };
+    let active = true
 
-    // Keep all players in sync whenever the camel moves
-    const handleCamelMoved = ({ camelPosition }: { camelPosition: number }) => {
-      setCamelPosition(camelPosition);
-    };
+    async function setupSocket() {
+      try {
+        const socket = await createSocket()
+        if (!active) {
+          socket.disconnect()
+          return
+        }
+        socketRef.current = socket
 
-    const joinCurrentRoom = () => {
-      socket.emit("joinRoom", { roomId, username });
-    };
+        const handleUpdateGameState = ({ gameState }: { gameState: { camelPosition: number } }) => {
+          if (gameState) setCamelPosition(gameState.camelPosition)
+        }
 
-    if (!hasJoined.current) {
-      hasJoined.current = true;
-      joinCurrentRoom();
-      // Rejoin automatically if the socket reconnects
-      socket.on("connect", joinCurrentRoom);
+        const handleCamelMoved = ({ camelPosition }: { camelPosition: number }) => {
+          setCamelPosition(camelPosition)
+        }
+
+        const joinCurrentRoom = () => {
+          socket.emit("joinRoom", { roomId, username })
+        }
+
+        socket.on("updateGameState", handleUpdateGameState)
+        socket.on("camelMoved", handleCamelMoved)
+        socket.on("connect", joinCurrentRoom)
+
+        if (socket.connected) {
+          joinCurrentRoom()
+        }
+      } catch (err) {
+        console.error("Failed to connect socket:", err)
+      }
     }
 
-    socket.on("updateGameState", handleUpdateGameState);
-    socket.on("camelMoved", handleCamelMoved);
+    setupSocket()
 
     return () => {
-      socket.off("connect", joinCurrentRoom);
-      socket.off("updateGameState", handleUpdateGameState);
-      socket.off("camelMoved", handleCamelMoved);
-    };
-  }, []);
+      active = false
+      socketRef.current?.disconnect()
+      socketRef.current = null
+    }
+  }, [])
 
   function handleMove() {
-    // Delegate movement to the server so all clients stay in sync
-    socket.emit("moveCamel", { roomId });
+    socketRef.current?.emit("moveCamel", { roomId })
   }
 
   return (
@@ -71,6 +83,6 @@ export default function Game() {
         </div>
         <button onClick={handleMove}>Move Camel</button>
       </div>
-      </ProtectedRoute>
-  );
+    </ProtectedRoute>
+  )
 }
