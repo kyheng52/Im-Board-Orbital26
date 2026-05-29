@@ -1,5 +1,6 @@
 import { useState } from "react"
 import { useNavigate, useSearchParams } from "react-router"
+import ProtectedRoute from "../protectedRoute"
 
 export default function Home() {
   const [username, setUsername] = useState("");
@@ -33,22 +34,24 @@ export default function Home() {
   //routes the player to the room lobby
 
   return (
-    <div>
-      <h1>Camel Up</h1>
-      <input
-        placeholder="Enter username"
-        value={username}
-        onChange={(e) => setUsername(e.target.value)}
-      />
-      <button onClick={roomCreate}>Create Room</button>
-      <input
-        placeholder="Enter Room Code"
-        value={roomCode}
-        onChange={(e) => setRoomCode(e.target.value)}
-      />
-      <button onClick={roomJoin}>Join Room</button>
-      {error && <p style={{ color: "red" }}>{error}</p>}
-    </div>
+    <ProtectedRoute>
+      <div>
+        <h1>Camel Up</h1>
+        <input
+          placeholder="Enter username"
+          value={username}
+          onChange={(e) => setUsername(e.target.value)}
+        />
+        <button onClick={roomCreate}>Create Room</button>
+        <input
+          placeholder="Enter Room Code"
+          value={roomCode}
+          onChange={(e) => setRoomCode(e.target.value)}
+        />
+        <button onClick={roomJoin}>Join Room</button>
+        {error && <p style={{ color: "red" }}>{error}</p>}
+      </div>
+    </ProtectedRoute>
   );
 
 }
