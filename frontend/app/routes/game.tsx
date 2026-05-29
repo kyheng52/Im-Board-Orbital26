@@ -1,15 +1,50 @@
-import { useState } from "react";
-import { useParams } from "react-router";
+import { useState, useEffect, useRef } from "react";
+import { useParams, useSearchParams } from "react-router";
+import socket from "../socket";
 
 export default function Game() {
   const { roomId } = useParams();
+  const [searchParams] = useSearchParams();
+  const username = searchParams.get("username");
   const [camelPosition, setCamelPosition] = useState(0);
   const totalSpaces = 8;
+  const hasJoined = useRef(false);
+
+  useEffect(() => {
+    // Sync initial game state sent by server when joining
+    const handleUpdateGameState = ({ gameState }: { gameState: { camelPosition: number } }) => {
+      if (gameState) setCamelPosition(gameState.camelPosition);
+    };
+
+    // Keep all players in sync whenever the camel moves
+    const handleCamelMoved = ({ camelPosition }: { camelPosition: number }) => {
+      setCamelPosition(camelPosition);
+    };
+
+    const joinCurrentRoom = () => {
+      socket.emit("joinRoom", { roomId, username });
+    };
+
+    if (!hasJoined.current) {
+      hasJoined.current = true;
+      joinCurrentRoom();
+      // Rejoin automatically if the socket reconnects
+      socket.on("connect", joinCurrentRoom);
+    }
+
+    socket.on("updateGameState", handleUpdateGameState);
+    socket.on("camelMoved", handleCamelMoved);
+
+    return () => {
+      socket.off("connect", joinCurrentRoom);
+      socket.off("updateGameState", handleUpdateGameState);
+      socket.off("camelMoved", handleCamelMoved);
+    };
+  }, []);
 
   function handleMove() {
-    if (camelPosition < totalSpaces - 1) {
-      setCamelPosition(camelPosition + 1);
-    }
+    // Delegate movement to the server so all clients stay in sync
+    socket.emit("moveCamel", { roomId });
   }
 
   return (
