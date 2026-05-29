@@ -1,42 +1,18 @@
 import { useState } from "react"
 import { createUserWithEmailAndPassword, signInWithPopup } from "firebase/auth"
-import { doc, setDoc, getDoc } from "firebase/firestore"
-import { auth, googleProvider, db } from "../firebase"
+import { auth, googleProvider } from "../firebase"
 import { useNavigate, Link } from "react-router"
 
 export default function Signup() {
   const [email, setEmail] = useState("")
   const [password, setPassword] = useState("")
-  const [username, setUsername] = useState("")
   const [error, setError] = useState("")
   const navigate = useNavigate()
 
-  async function saveUsername(uid: string, username: string, email: string) {
-    // Check if username is taken
-    const usernameDoc = await getDoc(doc(db, "usernames", username))
-    if (usernameDoc.exists()) {
-      throw new Error("Username is already taken")
-    }
-
-    // Save to users collection
-    await setDoc(doc(db, "users", uid), {
-      username,
-      email,
-      profilePicture: "",
-      exp: 0,
-      gamesPlayed: 0,
-      createdAt: new Date(),
-    })
-
-    // Save to usernames collection
-    await setDoc(doc(db, "usernames", username), { uid })
-  }
-
   async function handleEmailSignup() {
     try {
-      const userCredential = await createUserWithEmailAndPassword(auth, email, password)
-      await saveUsername(userCredential.user.uid, username, email)
-      navigate("/")
+      await createUserWithEmailAndPassword(auth, email, password)
+      navigate("/setup-username")
     } catch (err: any) {
       setError(err.message)
     }
@@ -44,9 +20,8 @@ export default function Signup() {
 
   async function handleGoogleSignup() {
     try {
-      const userCredential = await signInWithPopup(auth, googleProvider)
-      await saveUsername(userCredential.user.uid, username, userCredential.user.email ?? "")
-      navigate("/")
+      await signInWithPopup(auth, googleProvider)
+      navigate("/setup-username")
     } catch (err: any) {
       setError(err.message)
     }
@@ -56,12 +31,6 @@ export default function Signup() {
     <div>
       <h1>Sign Up</h1>
 
-      <input
-        type="text"
-        placeholder="Username"
-        value={username}
-        onChange={e => setUsername(e.target.value)}
-      />
       <input
         type="email"
         placeholder="Email"

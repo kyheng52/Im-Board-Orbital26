@@ -1,57 +1,68 @@
-import { useState } from "react"
-import { useNavigate, useSearchParams } from "react-router"
+import { useState, useEffect } from "react"
+import { useNavigate } from "react-router"
+import { doc, getDoc } from "firebase/firestore"
+import { db } from "../firebase"
+import { useAuth } from "../authContext"
 import ProtectedRoute from "../protectedRoute"
 
 export default function Home() {
-  const [username, setUsername] = useState("");
-  const [roomCode, setRoomCode] = useState("");
-  const [error, setError] = useState("");
-  const navigate = useNavigate();
+  const [username, setUsername] = useState("")
+  const [roomCode, setRoomCode] = useState("")
+  const [error, setError] = useState("")
+  const { user } = useAuth()
+  const navigate = useNavigate()
+
+  useEffect(() => {
+    async function fetchUsername() {
+      if (!user) return
+      const userDoc = await getDoc(doc(db, "users", user.uid))
+      if (userDoc.exists()) {
+        setUsername(userDoc.data().username)
+      }
+    }
+    fetchUsername()
+  }, [user])
 
   function roomCreate() {
     if (!username) {
-      setError("Please enter a username before creating a room")
-      return;
+      setError("Username not loaded yet, please wait")
+      return
     }
-    setError("");
-    const newRoomId = Math.random().toString(36).substring(2, 8);
-    navigate(`/lobby/${newRoomId}?username=${username}`);
+    setError("")
+    const newRoomId = Math.random().toString(36).substring(2, 8)
+    navigate(`/lobby/${newRoomId}?username=${username}`)
   }
-  //Creates random alphanumeric 6 charater room code, routes the user to the room lobby
 
   function roomJoin() {
     if (!username) {
-      setError("Please enter a username");
-      return;
+      setError("Username not loaded yet, please wait")
+      return
     }
     if (!roomCode) {
-      setError("Please enter a room code");
-      return;
+      setError("Please enter a room code")
+      return
     }
-    setError("");
-    navigate(`/lobby/${roomCode}?username=${username}`);
+    setError("")
+    navigate(`/lobby/${roomCode}?username=${username}`)
   }
-  //routes the player to the room lobby
 
   return (
     <ProtectedRoute>
       <div>
         <h1>Camel Up</h1>
-        <input
-          placeholder="Enter username"
-          value={username}
-          onChange={(e) => setUsername(e.target.value)}
-        />
+        <p>Welcome, {username}!</p>
+
         <button onClick={roomCreate}>Create Room</button>
+
         <input
           placeholder="Enter Room Code"
           value={roomCode}
           onChange={(e) => setRoomCode(e.target.value)}
         />
         <button onClick={roomJoin}>Join Room</button>
+
         {error && <p style={{ color: "red" }}>{error}</p>}
       </div>
     </ProtectedRoute>
-  );
-
+  )
 }
