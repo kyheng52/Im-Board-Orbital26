@@ -1,6 +1,7 @@
 import { useState } from "react"
 import { signInWithEmailAndPassword, signInWithPopup } from "firebase/auth"
-import { auth, googleProvider } from "../firebase"
+import { doc, getDoc } from "firebase/firestore"
+import { auth, googleProvider, db } from "../firebase"
 import { useNavigate, Link } from "react-router"
 
 export default function Login() {
@@ -9,25 +10,32 @@ export default function Login() {
   const [error, setError] = useState("")
   const navigate = useNavigate()
 
+  async function redirectBasedOnUsername(uid: string) {
+    const userDoc = await getDoc(doc(db, "users", uid))
+    if (userDoc.exists()) {
+      navigate("/")
+    } else {
+      navigate("/setup-username")
+    }
+  }
+
   async function handleEmailLogin() {
     try {
-      await signInWithEmailAndPassword(auth, email, password)
-      navigate("/")
+      const userCredential = await signInWithEmailAndPassword(auth, email, password)
+      await redirectBasedOnUsername(userCredential.user.uid)
     } catch (err: any) {
       setError(err.message)
     }
   }
-  //Connection to firebase takes time, so make it an async operation
 
   async function handleGoogleLogin() {
     try {
-      await signInWithPopup(auth, googleProvider)
-      navigate("/")
+      const userCredential = await signInWithPopup(auth, googleProvider)
+      await redirectBasedOnUsername(userCredential.user.uid)
     } catch (err: any) {
       setError(err.message)
     }
   }
-  //Google sign-in popup
 
   return (
     <div>
