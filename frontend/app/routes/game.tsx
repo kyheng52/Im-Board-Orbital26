@@ -1,6 +1,7 @@
 import { useState, useEffect, useRef } from "react";
 import { useParams, useSearchParams } from "react-router";
 import socket from "../socket";
+import ProtectedRoute from "~/protectedRoute";
 
 export default function Game() {
   const { roomId } = useParams();
@@ -48,26 +49,28 @@ export default function Game() {
   }
 
   return (
-    <div>
-      <h1>Game Room: {roomId}</h1>
-      <div style={{ display: "flex", gap: "8px", margin: "16px 0" }}>
-        {Array.from({ length: totalSpaces }).map((_, index) => (
-          <div
-            key={index}
-            style={{
-              width: "60px",
-              height: "60px",
-              border: "2px solid black",
-              display: "flex",
-              alignItems: "center",
-              justifyContent: "center",
-            }}
-          >
-            {camelPosition === index ? "🐪" : ""}
-          </div>
-        ))}
+    <ProtectedRoute>
+      <div>
+        <h1>Game Room: {roomId}</h1>
+        <div style={{ display: "flex", gap: "8px", margin: "16px 0" }}>
+          {Array.from({ length: totalSpaces }).map((_, index) => (
+            <div
+              key={index}
+              style={{
+                width: "60px",
+                height: "60px",
+                border: "2px solid black",
+                display: "flex",
+                alignItems: "center",
+                justifyContent: "center",
+              }}
+            >
+              {camelPosition === index ? "🐪" : ""}
+            </div>
+          ))}
+        </div>
+        <button onClick={handleMove}>Move Camel</button>
       </div>
-      <button onClick={handleMove}>Move Camel</button>
-    </div>
+      </ProtectedRoute>
   );
 }

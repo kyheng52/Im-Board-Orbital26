@@ -1,6 +1,7 @@
 import { useEffect, useState, useRef } from "react";
 import { useParams, useSearchParams, useNavigate } from "react-router";
 import socket from "../socket";
+import ProtectedRoute from "~/protectedRoute";
 
 export default function Lobby() {
     const {roomId} = useParams();
@@ -51,15 +52,17 @@ export default function Lobby() {
     }
 
     return (
-        <div>
-            <h1>Lobby</h1>
-            <p>Room Code: <strong>{roomId}</strong></p>
-            <p>Share this code with your friends!</p>
-            <h2>Players</h2>
-            {players.map((player, index) => (
-                <p key={index}>{player.username}</p>
-            ))}
-            <button onClick={handleStartGame}>Start Game</button>
-        </div>
+        <ProtectedRoute>
+            <div>
+                <h1>Lobby</h1>
+                <p>Room Code: <strong>{roomId}</strong></p>
+                <p>Share this code with your friends!</p>
+                <h2>Players</h2>
+                {players.map((player, index) => (
+                    <p key={index}>{player.username}</p>
+                ))}
+                <button onClick={handleStartGame}>Start Game</button>
+            </div>
+        </ProtectedRoute>
     );
 }
