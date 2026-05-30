@@ -10,6 +10,7 @@ export default function Login() {
   const [error, setError] = useState("")
   const navigate = useNavigate()
 
+  //Checks if user already has a username set up. Redirects to home page if yes, setup-username page if otherwise
   async function redirectBasedOnUsername(uid: string) {
     const userDoc = await getDoc(doc(db, "users", uid))
     if (userDoc.exists()) {

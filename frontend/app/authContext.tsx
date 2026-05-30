@@ -39,6 +39,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 }
 
 // Hook for consuming auth state anywhere inside AuthProvider.
+// AuthContext is determined during runtime. Value of AuthContext depends on whats inside AuthContext.Provider
 export function useAuth() {
   return useContext(AuthContext)
 }

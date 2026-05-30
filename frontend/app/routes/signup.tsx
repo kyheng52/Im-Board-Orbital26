@@ -18,6 +18,7 @@ export default function Signup() {
     }
   }
 
+
   async function handleGoogleSignup() {
     try {
       await signInWithPopup(auth, googleProvider)
