@@ -87,6 +87,15 @@ The frontend dev server will start on **http://localhost:5173**.
 
 ---
 
+### Multiplayer testing
+
+1. Open 2 private windows and sign in/create 2 different user accounts
+2. Create a room lobby on one user account, and join the room using room code with the other user
+3. Check that the lobby details are updated simultaneously in real time to reflec the users in the lobby
+4. Enter the game room, check that the game state on all players screens are updated simultaneously
+
+---
+
 ### Tech stack reference
 
 | Layer    | Technology                                      |
