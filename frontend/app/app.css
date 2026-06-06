@@ -1,1 +1,350 @@
+/* Egyptian Theme - Color Palette */
+:root {
+  --sand-light: #F5E6D3;
+  --sand: #E8C07D;
+  --sand-dark: #D4A574;
+  --desert: #C19A6B;
+  --gold: #FFD700;
+  --gold-dark: #DAA520;
+  --gold-darker: #B8860B;
+  --turquoise: #40E0D0;
+  --turquoise-dark: #5F9EA0;
+  --terracotta: #CC5500;
+  --terracotta-dark: #D2691E;
+  --papyrus: #FFF8DC;
+  --hieroglyph-dark: #2C1810;
+  --hieroglyph: #3E2723;
+}
 
+/* Global Styles */
+* {
+  margin: 0;
+  padding: 0;
+  box-sizing: border-box;
+}
+
+body {
+  font-family: 'Philosopher', serif;
+  background: linear-gradient(180deg, #87CEEB 0%, #E8C07D 40%, #D4A574 100%);
+  background-attachment: fixed;
+  min-height: 100vh;
+  color: var(--hieroglyph-dark);
+  position: relative;
+}
+
+/* Desert sand texture overlay */
+body::before {
+  content: '';
+  position: fixed;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 100%;
+  background-image:
+    radial-gradient(circle at 20% 50%, transparent 0%, rgba(232, 192, 125, 0.3) 100%),
+    radial-gradient(circle at 80% 80%, transparent 0%, rgba(212, 165, 116, 0.3) 100%);
+  pointer-events: none;
+  z-index: 0;
+}
+
+h1, h2, h3 {
+  font-family: 'Cinzel', serif;
+  color: var(--gold-darker);
+  text-shadow: 2px 2px 4px rgba(0, 0, 0, 0.3);
+}
+
+/* Egyptian Papyrus Card */
+.papyrus-card {
+  background: linear-gradient(135deg, var(--papyrus) 0%, var(--sand-light) 100%);
+  border: 4px solid var(--gold-dark);
+  border-radius: 12px;
+  padding: 30px;
+  box-shadow:
+    0 8px 16px rgba(0, 0, 0, 0.3),
+    inset 0 0 20px rgba(255, 215, 0, 0.1);
+  position: relative;
+}
+
+.papyrus-card::before,
+.papyrus-card::after {
+  content: '';
+  position: absolute;
+  width: 20px;
+  height: 20px;
+  border: 2px solid var(--gold);
+  background: var(--gold-darker);
+}
+
+.papyrus-card::before {
+  top: -2px;
+  left: -2px;
+  border-right: none;
+  border-bottom: none;
+}
+
+.papyrus-card::after {
+  bottom: -2px;
+  right: -2px;
+  border-left: none;
+  border-top: none;
+}
+
+/* Egyptian Gold Button */
+.egyptian-button {
+  font-family: 'Cinzel', serif;
+  font-weight: 600;
+  padding: 14px 32px;
+  background: linear-gradient(135deg, var(--gold) 0%, var(--gold-dark) 100%);
+  color: var(--hieroglyph-dark);
+  border: 3px solid var(--gold-darker);
+  border-radius: 8px;
+  cursor: pointer;
+  font-size: 16px;
+  text-transform: uppercase;
+  letter-spacing: 1px;
+  box-shadow:
+    0 4px 8px rgba(0, 0, 0, 0.3),
+    inset 0 2px 4px rgba(255, 255, 255, 0.3);
+  transition: all 0.3s ease;
+  position: relative;
+  overflow: hidden;
+}
+
+.egyptian-button::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: -100%;
+  width: 100%;
+  height: 100%;
+  background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.4), transparent);
+  transition: left 0.5s ease;
+}
+
+.egyptian-button:hover {
+  transform: translateY(-2px);
+  box-shadow:
+    0 6px 12px rgba(0, 0, 0, 0.4),
+    inset 0 2px 4px rgba(255, 255, 255, 0.3);
+}
+
+.egyptian-button:hover::before {
+  left: 100%;
+}
+
+.egyptian-button:active {
+  transform: translateY(0);
+  box-shadow:
+    0 2px 4px rgba(0, 0, 0, 0.3),
+    inset 0 2px 4px rgba(0, 0, 0, 0.2);
+}
+
+.egyptian-button:disabled {
+  background: linear-gradient(135deg, #999 0%, #666 100%);
+  cursor: not-allowed;
+  opacity: 0.6;
+}
+
+/* Turquoise Button Variant */
+.egyptian-button-turquoise {
+  background: linear-gradient(135deg, var(--turquoise) 0%, var(--turquoise-dark) 100%);
+  border-color: var(--turquoise-dark);
+  color: white;
+}
+
+/* Egyptian Input Field */
+.egyptian-input {
+  font-family: 'Philosopher', serif;
+  padding: 14px 20px;
+  background: var(--papyrus);
+  border: 3px solid var(--gold-dark);
+  border-radius: 8px;
+  font-size: 16px;
+  color: var(--hieroglyph-dark);
+  box-shadow: inset 0 2px 4px rgba(0, 0, 0, 0.1);
+  transition: all 0.3s ease;
+  width: 100%;
+}
+
+.egyptian-input:focus {
+  outline: none;
+  border-color: var(--gold);
+  box-shadow:
+    inset 0 2px 4px rgba(0, 0, 0, 0.1),
+    0 0 12px rgba(255, 215, 0, 0.5);
+}
+
+.egyptian-input::placeholder {
+  color: var(--desert);
+  opacity: 0.7;
+}
+
+/* Egyptian Title with Hieroglyphic Border */
+.egyptian-title {
+  font-family: 'Cinzel', serif;
+  font-size: 42px;
+  font-weight: 700;
+  color: var(--gold-darker);
+  text-align: center;
+  margin-bottom: 24px;
+  text-shadow:
+    2px 2px 4px rgba(0, 0, 0, 0.3),
+    0 0 20px rgba(255, 215, 0, 0.3);
+  position: relative;
+  padding-bottom: 16px;
+}
+
+.egyptian-title::after {
+  content: '◆ ❖ ◆';
+  position: absolute;
+  bottom: 0;
+  left: 50%;
+  transform: translateX(-50%);
+  font-size: 16px;
+  color: var(--gold);
+  letter-spacing: 8px;
+}
+
+/* Container for auth pages */
+.auth-container {
+  min-height: 100vh;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 20px;
+  position: relative;
+  z-index: 1;
+}
+
+/* Pyramid Background Decoration */
+.pyramid-decoration {
+  position: fixed;
+  bottom: 0;
+  left: 50%;
+  transform: translateX(-50%);
+  width: 0;
+  height: 0;
+  border-left: 200px solid transparent;
+  border-right: 200px solid transparent;
+  border-bottom: 300px solid rgba(212, 165, 116, 0.3);
+  pointer-events: none;
+  z-index: 0;
+}
+
+/* Error Message */
+.error-message {
+  background: linear-gradient(135deg, #ff6b6b 0%, #c92a2a 100%);
+  color: white;
+  padding: 12px 20px;
+  border-radius: 8px;
+  border: 2px solid #a61e1e;
+  margin-top: 16px;
+  font-family: 'Philosopher', serif;
+  text-align: center;
+  box-shadow: 0 4px 8px rgba(0, 0, 0, 0.3);
+}
+
+/* Success Message */
+.success-message {
+  background: linear-gradient(135deg, #51cf66 0%, #2f9e44 100%);
+  color: white;
+  padding: 12px 20px;
+  border-radius: 8px;
+  border: 2px solid #2b8a3e;
+  margin-top: 16px;
+  font-family: 'Philosopher', serif;
+  text-align: center;
+  box-shadow: 0 4px 8px rgba(0, 0, 0, 0.3);
+}
+
+/* Link Styling */
+a {
+  color: var(--turquoise-dark);
+  text-decoration: none;
+  font-weight: 600;
+  transition: color 0.3s ease;
+}
+
+a:hover {
+  color: var(--turquoise);
+  text-decoration: underline;
+}
+
+/* Decorative Hieroglyphic Border */
+.hieroglyph-border {
+  border-top: 3px solid var(--gold-dark);
+  border-bottom: 3px solid var(--gold-dark);
+  padding: 20px 0;
+  margin: 20px 0;
+  position: relative;
+}
+
+.hieroglyph-border::before,
+.hieroglyph-border::after {
+  content: '◆◆◆◆◆';
+  position: absolute;
+  left: 50%;
+  transform: translateX(-50%);
+  color: var(--gold);
+  font-size: 12px;
+  letter-spacing: 4px;
+}
+
+.hieroglyph-border::before {
+  top: -8px;
+}
+
+.hieroglyph-border::after {
+  bottom: -8px;
+}
+
+/* Loading Spinner - Ankh Symbol */
+.egyptian-spinner {
+  display: inline-block;
+  width: 40px;
+  height: 40px;
+  border: 4px solid var(--gold);
+  border-top: 4px solid var(--gold-darker);
+  border-radius: 50%;
+  animation: spin 1s linear infinite;
+}
+
+@keyframes spin {
+  0% { transform: rotate(0deg); }
+  100% { transform: rotate(360deg); }
+}
+
+/* Fade in animation */
+@keyframes fadeIn {
+  from {
+    opacity: 0;
+    transform: translateY(20px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.fade-in {
+  animation: fadeIn 0.6s ease-out;
+}
+
+/* Gold shimmer effect */
+@keyframes shimmer {
+  0% {
+    background-position: -1000px 0;
+  }
+  100% {
+    background-position: 1000px 0;
+  }
+}
+
+.gold-shimmer {
+  background: linear-gradient(90deg, var(--gold-dark) 0%, var(--gold) 50%, var(--gold-dark) 100%);
+  background-size: 1000px 100%;
+  animation: shimmer 3s infinite linear;
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+  background-clip: text;
+}
