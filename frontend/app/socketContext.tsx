@@ -1,0 +1,72 @@
+import { createContext, useContext, useEffect, useState } from "react"
+import type { ReactNode } from "react"
+import createSocket from "./socket"
+import { useAuth } from "./authContext"
+
+interface SocketContextType {
+  socket: any | null
+  isConnected: boolean
+}
+
+const SocketContext = createContext<SocketContextType>({ socket: null, isConnected: false })
+
+export function SocketProvider({ children }: { children: ReactNode }) {
+  const [socket, setSocket] = useState<any | null>(null)
+  const [isConnected, setIsConnected] = useState(false)
+  const { user } = useAuth()
+
+  useEffect(() => {
+    // Only create socket if user is authenticated
+    if (!user) {
+      console.log("No user, not creating socket")
+      return
+    }
+
+    let mounted = true
+
+    async function setupSocket() {
+      try {
+        console.log("Creating socket for authenticated user")
+        const sock = await createSocket()
+        if (!mounted) {
+          sock.disconnect()
+          return
+        }
+
+        sock.on("connect", () => {
+          console.log("Socket connected:", sock.id)
+          setIsConnected(true)
+        })
+
+        sock.on("disconnect", () => {
+          console.log("Socket disconnected")
+          setIsConnected(false)
+        })
+
+        setSocket(sock)
+      } catch (err) {
+        console.error("Failed to connect socket:", err)
+      }
+    }
+
+    setupSocket()
+
+    return () => {
+      mounted = false
+      if (socket) {
+        console.log("Cleaning up socket connection")
+        socket.disconnect()
+      }
+    }
+  }, [user])
+
+  return (
+    <SocketContext.Provider value={{ socket, isConnected }}>
+      {children}
+    </SocketContext.Provider>
+  )
+}
+
+export function useSocket() {
+  return useContext(SocketContext)
+}

@@ -1,0 +1,245 @@
+import { useEffect, useState } from "react"
+import { useParams, useSearchParams, useNavigate } from "react-router"
+import { useSocket } from "../socketContext"
+import ProtectedRoute from "~/protectedRoute"
+
+export default function Lobby() {
+  const { roomId } = useParams()
+  const [searchParams] = useSearchParams()
+  const username = searchParams.get("username")
+  const navigate = useNavigate()
+  const [players, setPlayers] = useState<{ username: string; socketId: string }[]>([])
+  const { socket } = useSocket()
+
+  useEffect(() => {
+    if (!socket) {
+      console.log("Lobby: waiting for socket to be ready")
+      return
+    }
+
+    console.log("Lobby: socket is ready, setting up handlers")
+
+    const handleRoomUpdate = ({ players }: { players: { username: string; socketId: string }[] }) => {
+      console.log("Room update received:", players)
+      setPlayers(players)
+    }
+
+    const handleStartGameBroadcast = () => {
+      console.log("Start game broadcast received, navigating to game")
+      navigate(`/game/${roomId}?username=${username}`)
+    }
+
+    const joinCurrentRoom = () => {
+      console.log("Joining room:", roomId, "as", username)
+      socket.emit("joinRoom", { roomId, username })
+    }
+
+    socket.on("roomUpdate", handleRoomUpdate)
+    socket.on("startGame", handleStartGameBroadcast)
+    socket.on("connect", joinCurrentRoom)
+
+    if (socket.connected) {
+      console.log("Socket already connected, joining room immediately")
+      joinCurrentRoom()
+    } else {
+      console.log("Socket not connected yet, waiting for connect event")
+    }
+
+    return () => {
+      socket.off("roomUpdate", handleRoomUpdate)
+      socket.off("startGame", handleStartGameBroadcast)
+      socket.off("connect", joinCurrentRoom)
+    }
+  }, [socket, roomId, username, navigate])
+
+  function handleStartGame() {
+    if (!socket) {
+      console.error("Socket not connected")
+      return
+    }
+    socket.emit("startGame", { roomId })
+  }
+
+  return (
+    <ProtectedRoute>
+      <div className="auth-container">
+        <div className="papyrus-card fade-in" style={{ maxWidth: "700px", width: "100%", zIndex: 1 }}>
+          <h1 className="egyptian-title">🎪 Gathering Tent 🎪</h1>
+
+          {/* Room Code Display */}
+          <div style={{
+            background: "linear-gradient(135deg, var(--gold) 0%, var(--gold-dark) 100%)",
+            padding: "24px",
+            borderRadius: "12px",
+            border: "4px solid var(--gold-darker)",
+            marginBottom: "32px",
+            boxShadow: "0 8px 16px rgba(0, 0, 0, 0.3), inset 0 2px 8px rgba(255, 255, 255, 0.3)"
+          }}>
+            <p style={{
+              fontSize: "16px",
+              fontWeight: 600,
+              color: "var(--hieroglyph-dark)",
+              textAlign: "center",
+              margin: "0 0 12px 0",
+              textTransform: "uppercase",
+              letterSpacing: "2px"
+            }}>
+              🔑 Sacred Room Code 🔑
+            </p>
+            <p style={{
+              fontSize: "48px",
+              fontWeight: "bold",
+              color: "var(--hieroglyph-dark)",
+              textAlign: "center",
+              margin: "0 0 12px 0",
+              fontFamily: "'Cinzel', serif",
+              letterSpacing: "8px",
+              textShadow: "2px 2px 4px rgba(0, 0, 0, 0.2)"
+            }}>
+              {roomId?.toUpperCase()}
+            </p>
+            <p style={{
+              fontSize: "14px",
+              color: "var(--hieroglyph-dark)",
+              textAlign: "center",
+              margin: 0,
+              fontStyle: "italic"
+            }}>
+              📜 Share this code with your fellow racers! 📜
+            </p>
+          </div>
+
+          {/* Players Section */}
+          <div style={{
+            background: "rgba(64, 224, 208, 0.1)",
+            padding: "24px",
+            borderRadius: "12px",
+            border: "3px solid var(--turquoise)",
+            marginBottom: "24px"
+          }}>
+            <h2 style={{
+              fontSize: "24px",
+              color: "var(--turquoise-dark)",
+              marginBottom: "20px",
+              textAlign: "center",
+              fontFamily: "'Cinzel', serif"
+            }}>
+              🐪 Racers in the Caravan 🐪
+            </h2>
+
+            {players.length === 0 ? (
+              <div style={{
+                textAlign: "center",
+                padding: "32px",
+                color: "var(--hieroglyph)"
+              }}>
+                <p style={{ fontSize: "18px", marginBottom: "8px" }}>⏳ Waiting for racers to join...</p>
+                <p style={{ fontSize: "14px", fontStyle: "italic" }}>The caravan awaits your companions</p>
+              </div>
+            ) : (
+              <div style={{
+                display: "grid",
+                gridTemplateColumns: "repeat(auto-fit, minmax(200px, 1fr))",
+                gap: "16px"
+              }}>
+                {players.map((player, index) => (
+                  <div
+                    key={index}
+                    style={{
+                      background: "linear-gradient(135deg, var(--papyrus) 0%, var(--sand-light) 100%)",
+                      padding: "16px",
+                      borderRadius: "8px",
+                      border: "3px solid var(--gold-dark)",
+                      textAlign: "center",
+                      boxShadow: "0 4px 8px rgba(0, 0, 0, 0.2)"
+                    }}
+                  >
+                    <div style={{
+                      fontSize: "32px",
+                      marginBottom: "8px"
+                    }}>
+                      🐫
+                    </div>
+                    <p style={{
+                      fontSize: "18px",
+                      fontWeight: "bold",
+                      color: "var(--hieroglyph-dark)",
+                      margin: 0,
+                      wordBreak: "break-word"
+                    }}>
+                      {player.username}
+                    </p>
+                  </div>
+                ))}
+              </div>
+            )}
+
+            <div style={{
+              marginTop: "20px",
+              padding: "12px",
+              background: "rgba(255, 215, 0, 0.2)",
+              borderRadius: "8px",
+              textAlign: "center"
+            }}>
+              <p style={{
+                fontSize: "16px",
+                fontWeight: "bold",
+                color: "var(--gold-darker)",
+                margin: 0
+              }}>
+                👥 {players.length} Racer{players.length !== 1 ? 's' : ''} Ready
+              </p>
+            </div>
+          </div>
+
+          {/* Start Game Button */}
+          <button
+            onClick={handleStartGame}
+            disabled={!socket || players.length < 2}
+            className="egyptian-button"
+            style={{
+              width: "100%",
+              fontSize: "20px",
+              padding: "20px"
+            }}
+          >
+            {!socket ? "🔌 Connecting..." : players.length < 2 ? "⏳ Waiting for More Racers..." : "🏁 Begin the Great Race! 🏁"}
+          </button>
+
+          {players.length < 2 && (
+            <div style={{
+              marginTop: "16px",
+              padding: "16px",
+              background: "rgba(255, 215, 0, 0.1)",
+              borderRadius: "8px",
+              border: "2px dashed var(--gold-dark)",
+              textAlign: "center"
+            }}>
+              <p style={{
+                fontSize: "14px",
+                color: "var(--hieroglyph)",
+                margin: 0,
+                fontStyle: "italic"
+              }}>
+                💡 Need at least 2 racers to start the race
+              </p>
+            </div>
+          )}
+
+          {/* Decorative Footer */}
+          <div className="hieroglyph-border" style={{ marginTop: "24px" }}>
+            <p style={{
+              textAlign: "center",
+              color: "var(--hieroglyph)",
+              fontSize: "14px",
+              fontStyle: "italic",
+              margin: 0
+            }}>
+              🏜️ The desert awaits your command 🏜️
+            </p>
+          </div>
+        </div>
+      </div>
+    </ProtectedRoute>
+  )
+}

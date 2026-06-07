@@ -1,87 +1,637 @@
-import { useState, useEffect, useRef } from "react"
+import { useState, useEffect } from "react"
 import { useParams, useSearchParams } from "react-router"
-import createSocket from "../socket"
+import { useSocket } from "../socketContext"
 import ProtectedRoute from "~/protectedRoute"
+import { PyramidIcon } from "~/components/PyramidIcon"
+
+const camels = [
+  { color: "yellow", name: "Sun Dancer" },
+  { color: "green", name: "Oasis Runner" },
+  { color: "purple", name: "Royal Strider" },
+  { color: "red", name: "Desert Storm" },
+  { color: "blue", name: "Nile Swift" },
+]
 
 export default function Game() {
   const { roomId } = useParams()
   const [searchParams] = useSearchParams()
   const username = searchParams.get("username")
-  const [camelPosition, setCamelPosition] = useState(0)
-  const totalSpaces = 8
-  const socketRef = useRef<any>(null)
+  const [board, setBoard] = useState<string[][]>(Array(17).fill(null).map(() => []))
+  const [availableDice, setAvailableDice] = useState<string[]>(["yellow", "green", "purple", "red", "blue"])
+  const [isRolling, setIsRolling] = useState(false)
+  const [lastRoll, setLastRoll] = useState<{ color: string; value: number } | null>(null)
+  const [isMyTurn, setIsMyTurn] = useState(false)
+  const [showYourTurn, setShowYourTurn] = useState(false)
+  const [playerCoins, setPlayerCoins] = useState<Record<string, { username: string; coins: number }>>({})
+  const [bettingCards, setBettingCards] = useState<Record<string, number[]>>({})
+  const [playerBets, setPlayerBets] = useState<Record<string, Array<{ color: string; value: number }>>>({})
+  const [showBettingCards, setShowBettingCards] = useState(false)
+  const totalSpaces = 17
+  const { socket } = useSocket()
 
   useEffect(() => {
-    let active = true
+    if (!socket) return
 
-    async function setupSocket() {
-      try {
-        const socket = await createSocket()
-        if (!active) {
-          socket.disconnect()
-          return
+    const handleUpdateGameState = ({ board, availableDice, currentTurnSocketId }: any) => {
+      if (board) setBoard(board)
+      if (availableDice) setAvailableDice(availableDice)
+      setIsMyTurn(currentTurnSocketId === socket.id)
+    }
+
+    const handleDiceRolled = ({ color, value, board, availableDice, currentTurnSocketId, roundOver, roundResults }: any) => {
+      setIsRolling(true)
+      setLastRoll({ color, value })
+
+      setTimeout(() => {
+        if (board) setBoard(board)
+        if (availableDice) setAvailableDice(availableDice)
+        setIsRolling(false)
+
+        if (currentTurnSocketId === socket.id) {
+          setIsMyTurn(true)
+          setShowYourTurn(true)
+          setTimeout(() => setShowYourTurn(false), 2000)
+        } else {
+          setIsMyTurn(false)
         }
-        socketRef.current = socket
 
-        const handleUpdateGameState = ({ gameState }: { gameState: { camelPosition: number } }) => {
-          if (gameState) setCamelPosition(gameState.camelPosition)
+        if (roundOver && roundResults) {
+          setTimeout(() => {
+            alert(`Round Over! Winner: ${roundResults.winningCamel.toUpperCase()} camel at position ${roundResults.winningPosition}`)
+          }, 500)
         }
+      }, 1000)
+    }
 
-        const handleCamelMoved = ({ camelPosition }: { camelPosition: number }) => {
-          setCamelPosition(camelPosition)
-        }
-
-        const joinCurrentRoom = () => {
-          socket.emit("joinRoom", { roomId, username })
-        }
-
-        socket.on("updateGameState", handleUpdateGameState)
-        socket.on("camelMoved", handleCamelMoved)
-        socket.on("connect", joinCurrentRoom)
-
-        if (socket.connected) {
-          joinCurrentRoom()
-        }
-      } catch (err) {
-        console.error("Failed to connect socket:", err)
+    const handleTurnUpdate = ({ currentTurnSocketId }: any) => {
+      if (currentTurnSocketId === socket.id) {
+        setIsMyTurn(true)
+        setShowYourTurn(true)
+        setTimeout(() => setShowYourTurn(false), 2000)
+      } else {
+        setIsMyTurn(false)
       }
     }
 
-    setupSocket()
+    const handleRollError = ({ message }: { message: string }) => {
+      alert(message)
+    }
+
+    const handleCoinsUpdate = ({ playerCoins }: { playerCoins: Record<string, { username: string; coins: number }> }) => {
+      setPlayerCoins(playerCoins)
+    }
+
+    const handleBettingCardsUpdate = ({ bettingCards, playerBets }: { bettingCards: Record<string, number[]>; playerBets: Record<string, Array<{ color: string; value: number }>> }) => {
+      setBettingCards(bettingCards)
+      setPlayerBets(playerBets)
+    }
+
+    const joinCurrentRoom = () => {
+      socket.emit("joinRoom", { roomId, username })
+    }
+
+    socket.on("updateGameState", handleUpdateGameState)
+    socket.on("diceRolled", handleDiceRolled)
+    socket.on("turnUpdate", handleTurnUpdate)
+    socket.on("rollError", handleRollError)
+    socket.on("coinsUpdate", handleCoinsUpdate)
+    socket.on("bettingCardsUpdate", handleBettingCardsUpdate)
+    socket.on("connect", joinCurrentRoom)
+
+    if (socket.connected) {
+      joinCurrentRoom()
+    }
 
     return () => {
-      active = false
-      socketRef.current?.disconnect()
-      socketRef.current = null
+      socket.off("updateGameState", handleUpdateGameState)
+      socket.off("diceRolled", handleDiceRolled)
+      socket.off("turnUpdate", handleTurnUpdate)
+      socket.off("rollError", handleRollError)
+      socket.off("coinsUpdate", handleCoinsUpdate)
+      socket.off("bettingCardsUpdate", handleBettingCardsUpdate)
+      socket.off("connect", joinCurrentRoom)
     }
-  }, [])
+  }, [socket, roomId, username])
 
-  function handleMove() {
-    socketRef.current?.emit("moveCamel", { roomId })
+  function handleRollDice() {
+    socket?.emit("rollDice", { roomId })
+    setShowBettingCards(false)
+  }
+
+  function handleTakeBettingCard(color: string) {
+    socket?.emit("takeBettingCard", { roomId, color })
+    setShowBettingCards(false)
+  }
+
+  function getCamelEmoji(color: string) {
+    return "🐫"
+  }
+
+  // Calculate circular position for each tile
+  const getCircularPosition = (index: number) => {
+    const angle = (270 + (index * 360) / totalSpaces) * (Math.PI / 180)
+    const radius = 35 // percentage from center
+    const x = 50 + Math.cos(angle) * radius
+    const y = 50 + Math.sin(angle) * radius
+    return { x, y }
   }
 
   return (
     <ProtectedRoute>
-      <div>
-        <h1>Game Room: {roomId}</h1>
-        <div style={{ display: "flex", gap: "8px", margin: "16px 0" }}>
-          {Array.from({ length: totalSpaces }).map((_, index) => (
-            <div
-              key={index}
-              style={{
-                width: "60px",
-                height: "60px",
-                border: "2px solid black",
-                display: "flex",
-                alignItems: "center",
-                justifyContent: "center",
-              }}
-            >
-              {camelPosition === index ? "🐪" : ""}
+      <div style={{
+        minHeight: "100vh",
+        padding: "20px",
+        background: "linear-gradient(180deg, #87CEEB 0%, #E8C07D 60%, #D4A574 100%)",
+        position: "relative",
+        overflow: "auto"
+      }}>
+        {/* Pyramid decorations */}
+        <div style={{
+          position: "fixed",
+          bottom: 0,
+          left: "10%",
+          width: 0,
+          height: 0,
+          borderLeft: "100px solid transparent",
+          borderRight: "100px solid transparent",
+          borderBottom: "150px solid rgba(212, 165, 116, 0.2)",
+          pointerEvents: "none",
+          zIndex: 0
+        }}></div>
+        <div style={{
+          position: "fixed",
+          bottom: 0,
+          right: "10%",
+          width: 0,
+          height: 0,
+          borderLeft: "120px solid transparent",
+          borderRight: "120px solid transparent",
+          borderBottom: "180px solid rgba(212, 165, 116, 0.2)",
+          pointerEvents: "none",
+          zIndex: 0
+        }}></div>
+
+        <div style={{ position: "relative", zIndex: 1, maxWidth: "1400px", margin: "0 auto" }}>
+          {/* Header */}
+          <div style={{
+            display: "flex",
+            justifyContent: "space-between",
+            alignItems: "flex-start",
+            marginBottom: "20px",
+            gap: "20px",
+            flexWrap: "wrap"
+          }}>
+            {/* Room Code */}
+            <div className="papyrus-card" style={{ flex: "1", minWidth: "200px" }}>
+              <h2 style={{
+                fontFamily: "'Cinzel', serif",
+                fontSize: "24px",
+                color: "var(--gold-darker)",
+                margin: 0,
+                textAlign: "center"
+              }}>
+                🏛️ Room: {roomId?.toUpperCase()}
+              </h2>
             </div>
-          ))}
+
+            {/* Player Coins */}
+            <div className="papyrus-card" style={{
+              background: "linear-gradient(135deg, var(--gold) 0%, var(--gold-dark) 100%)",
+              border: "4px solid var(--gold-darker)",
+              minWidth: "300px"
+            }}>
+              <h3 style={{
+                fontFamily: "'Cinzel', serif",
+                fontSize: "16px",
+                color: "var(--hieroglyph-dark)",
+                margin: "0 0 12px 0",
+                textAlign: "center",
+                textTransform: "uppercase",
+                letterSpacing: "2px"
+              }}>
+                💰 Player Fortunes
+              </h3>
+              <div style={{ display: "flex", flexDirection: "column", gap: "8px" }}>
+                {Object.entries(playerCoins).map(([socketId, data]) => (
+                  <div
+                    key={socketId}
+                    style={{
+                      background: socket?.id === socketId
+                        ? "linear-gradient(135deg, var(--turquoise) 0%, var(--turquoise-dark) 100%)"
+                        : "rgba(255, 255, 255, 0.6)",
+                      padding: "10px 16px",
+                      borderRadius: "8px",
+                      border: socket?.id === socketId ? "3px solid var(--turquoise-dark)" : "2px solid var(--gold-darker)",
+                      display: "flex",
+                      justifyContent: "space-between",
+                      alignItems: "center"
+                    }}
+                  >
+                    <span style={{
+                      fontWeight: "bold",
+                      color: socket?.id === socketId ? "white" : "var(--hieroglyph-dark)",
+                      fontSize: "14px"
+                    }}>
+                      {data.username} {socket?.id === socketId ? "(You)" : ""}
+                    </span>
+                    <span style={{
+                      fontSize: "18px",
+                      fontWeight: "bold",
+                      color: socket?.id === socketId ? "white" : "var(--gold-darker)",
+                      fontFamily: "'Cinzel', serif"
+                    }}>
+                      {data.coins} 🪙
+                    </span>
+                  </div>
+                ))}
+              </div>
+            </div>
+          </div>
+
+          {/* Your Turn Popup */}
+          {showYourTurn && (
+            <div style={{
+              position: "fixed",
+              top: "50%",
+              left: "50%",
+              transform: "translate(-50%, -50%)",
+              background: "linear-gradient(135deg, var(--gold) 0%, var(--gold-dark) 100%)",
+              color: "var(--hieroglyph-dark)",
+              padding: "40px 80px",
+              borderRadius: "20px",
+              border: "6px solid var(--gold-darker)",
+              fontSize: "48px",
+              fontWeight: "bold",
+              fontFamily: "'Cinzel', serif",
+              zIndex: 1000,
+              boxShadow: "0 12px 40px rgba(0, 0, 0, 0.5)",
+              textAlign: "center"
+            }}>
+              ⚡ YOUR TURN! ⚡
+            </div>
+          )}
+
+          {/* Turn Indicator */}
+          <div style={{
+            padding: "16px 32px",
+            margin: "0 0 20px 0",
+            background: isMyTurn
+              ? "linear-gradient(135deg, var(--turquoise) 0%, var(--turquoise-dark) 100%)"
+              : "linear-gradient(135deg, var(--terracotta) 0%, var(--terracotta-dark) 100%)",
+            color: "white",
+            borderRadius: "12px",
+            border: isMyTurn ? "4px solid var(--turquoise-dark)" : "4px solid var(--terracotta-dark)",
+            fontWeight: "bold",
+            textAlign: "center",
+            fontSize: "20px",
+            fontFamily: "'Cinzel', serif",
+            boxShadow: "0 6px 16px rgba(0, 0, 0, 0.3)",
+            textShadow: "2px 2px 4px rgba(0, 0, 0, 0.3)"
+          }}>
+            {isMyTurn ? "🎲 Your Turn - Make Your Move! 🎲" : "⏳ Waiting for Other Racers... ⏳"}
+          </div>
+
+          {/* Circular Race Track */}
+          <div style={{
+            position: "relative",
+            width: "700px",
+            height: "700px",
+            margin: "40px auto",
+            background: "radial-gradient(circle, rgba(255, 215, 0, 0.1) 0%, transparent 70%)",
+            borderRadius: "50%"
+          }}>
+            {/* Center Pyramid */}
+            <div style={{
+              position: "absolute",
+              top: "50%",
+              left: "50%",
+              transform: "translate(-50%, -50%)",
+              textAlign: "center"
+            }}>
+              <PyramidIcon />
+            </div>
+
+            {/* Circular Path */}
+            <svg style={{
+              position: "absolute",
+              top: 0,
+              left: 0,
+              width: "100%",
+              height: "100%",
+              pointerEvents: "none"
+            }}>
+              <circle
+                cx="50%"
+                cy="50%"
+                r="245"
+                fill="none"
+                stroke="var(--gold-dark)"
+                strokeWidth="6"
+                strokeDasharray="15 8"
+              />
+            </svg>
+
+            {/* Track Tiles */}
+            {board && Array.from({ length: totalSpaces }).map((_, index) => {
+              const pos = getCircularPosition(index)
+              const camelsHere = board[index] || []
+
+              return (
+                <div
+                  key={index}
+                  style={{
+                    position: "absolute",
+                    left: `${pos.x}%`,
+                    top: `${pos.y}%`,
+                    transform: "translate(-50%, -50%)",
+                    width: "70px",
+                    height: "70px",
+                    background: index === 0
+                      ? "linear-gradient(135deg, var(--turquoise) 0%, var(--turquoise-dark) 100%)"
+                      : "linear-gradient(135deg, var(--sand) 0%, var(--sand-dark) 100%)",
+                    border: `4px solid ${index === 0 ? "var(--turquoise-dark)" : "var(--gold-dark)"}`,
+                    borderRadius: "12px",
+                    display: "flex",
+                    flexDirection: "column",
+                    alignItems: "center",
+                    justifyContent: "center",
+                    boxShadow: "0 4px 8px rgba(0, 0, 0, 0.3), inset 0 2px 4px rgba(255, 255, 255, 0.3)",
+                    zIndex: 10
+                  }}
+                >
+                  {/* Tile Number */}
+                  <div style={{
+                    position: "absolute",
+                    top: "-10px",
+                    left: "50%",
+                    transform: "translateX(-50%)",
+                    fontSize: "14px",
+                    fontWeight: "bold",
+                    color: "var(--hieroglyph-dark)",
+                    background: "var(--papyrus)",
+                    border: "2px solid var(--gold-dark)",
+                    borderRadius: "50%",
+                    width: "28px",
+                    height: "28px",
+                    display: "flex",
+                    alignItems: "center",
+                    justifyContent: "center",
+                    fontFamily: "'Cinzel', serif",
+                    boxShadow: "0 2px 4px rgba(0, 0, 0, 0.2)"
+                  }}>
+                    {index}
+                  </div>
+
+                  {/* Camels */}
+                  {camelsHere.length > 0 && (
+                    <div style={{
+                      display: "flex",
+                      flexDirection: index === 0 ? "row" : "column-reverse",
+                      gap: index === 0 ? "4px" : "2px",
+                      alignItems: "center",
+                      justifyContent: "center",
+                      flexWrap: index === 0 ? "wrap" : "nowrap",
+                      maxWidth: "100%",
+                      padding: "4px"
+                    }}>
+                      {camelsHere.map((camelColor, camelIndex) => (
+                        <span
+                          key={camelIndex}
+                          style={{
+                            backgroundColor: camelColor,
+                            padding: index === 0 ? "2px 4px" : "2px",
+                            borderRadius: "6px",
+                            fontSize: index === 0 ? "14px" : "18px",
+                            border: "2px solid #333",
+                            boxShadow: "0 2px 4px rgba(0, 0, 0, 0.3)"
+                          }}
+                        >
+                          🐫
+                        </span>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              )
+            })}
+          </div>
+
+          {/* Controls Section */}
+          <div className="papyrus-card" style={{ maxWidth: "900px", margin: "0 auto" }}>
+            {/* Dice Pool */}
+            <div style={{
+              background: "linear-gradient(135deg, rgba(139, 69, 19, 0.1) 0%, rgba(160, 82, 45, 0.1) 100%)",
+              padding: "24px",
+              borderRadius: "12px",
+              border: "3px solid var(--desert)",
+              marginBottom: "24px"
+            }}>
+              <h3 style={{
+                fontFamily: "'Cinzel', serif",
+                fontSize: "22px",
+                color: "var(--hieroglyph-dark)",
+                marginBottom: "16px",
+                textAlign: "center"
+              }}>
+                🎲 Dice Pool ({availableDice.length} remaining)
+              </h3>
+
+              <div style={{
+                display: "flex",
+                gap: "12px",
+                justifyContent: "center",
+                flexWrap: "wrap",
+                marginBottom: "16px"
+              }}>
+                {availableDice.map((color, index) => (
+                  <div
+                    key={index}
+                    style={{
+                      width: "60px",
+                      height: "60px",
+                      backgroundColor: color,
+                      borderRadius: "12px",
+                      border: "4px solid #333",
+                      display: "flex",
+                      alignItems: "center",
+                      justifyContent: "center",
+                      fontSize: "32px",
+                      boxShadow: "0 4px 8px rgba(0, 0, 0, 0.3)",
+                      filter: "brightness(1.1)"
+                    }}
+                  >
+                    🐫
+                  </div>
+                ))}
+              </div>
+
+              {lastRoll && !isRolling && (
+                <div style={{
+                  textAlign: "center",
+                  padding: "12px",
+                  background: "rgba(255, 255, 255, 0.8)",
+                  borderRadius: "8px",
+                  border: "2px solid var(--gold)",
+                  marginBottom: "16px"
+                }}>
+                  <strong style={{ fontFamily: "'Cinzel', serif", fontSize: "16px" }}>
+                    Last Roll: 🐫 {lastRoll.color.toUpperCase()} rolled a {lastRoll.value}!
+                  </strong>
+                </div>
+              )}
+
+              {/* Action Buttons */}
+              <div style={{ display: "flex", gap: "12px", justifyContent: "center", flexWrap: "wrap" }}>
+                <button
+                  onClick={handleRollDice}
+                  disabled={isRolling || !isMyTurn}
+                  className="egyptian-button"
+                  style={{ fontSize: "18px", padding: "16px 32px" }}
+                >
+                  {isRolling ? "🎲 Rolling..." : !isMyTurn ? "Not Your Turn" : "🎲 Roll Dice"}
+                </button>
+
+                <button
+                  onClick={() => setShowBettingCards(!showBettingCards)}
+                  disabled={!isMyTurn}
+                  className="egyptian-button egyptian-button-turquoise"
+                  style={{ fontSize: "18px", padding: "16px 32px" }}
+                >
+                  {showBettingCards ? "Hide Cards" : "🎴 Place Bet"}
+                </button>
+              </div>
+            </div>
+
+            {/* Betting Cards Section */}
+            {showBettingCards && isMyTurn && (
+              <div style={{
+                background: "rgba(255, 215, 0, 0.1)",
+                padding: "24px",
+                borderRadius: "12px",
+                border: "3px solid var(--gold)",
+                marginBottom: "24px"
+              }}>
+                <h3 style={{
+                  fontFamily: "'Cinzel', serif",
+                  fontSize: "22px",
+                  color: "var(--gold-darker)",
+                  marginBottom: "16px",
+                  textAlign: "center"
+                }}>
+                  🎴 Choose Your Bet
+                </h3>
+                <div style={{ display: "flex", gap: "16px", flexWrap: "wrap", justifyContent: "center" }}>
+                  {Object.entries(bettingCards).map(([color, values]) => (
+                    <div key={color} style={{
+                      background: "linear-gradient(135deg, var(--papyrus) 0%, var(--sand-light) 100%)",
+                      padding: "16px",
+                      borderRadius: "12px",
+                      border: "3px solid var(--gold-dark)",
+                      minWidth: "120px",
+                      textAlign: "center"
+                    }}>
+                      <div style={{
+                        fontSize: "14px",
+                        fontWeight: "bold",
+                        color: "var(--hieroglyph-dark)",
+                        marginBottom: "12px",
+                        textTransform: "uppercase",
+                        fontFamily: "'Cinzel', serif"
+                      }}>
+                        🐫 {color}
+                      </div>
+                      {values.length > 0 ? (
+                        <button
+                          onClick={() => handleTakeBettingCard(color)}
+                          style={{
+                            width: "80px",
+                            height: "100px",
+                            backgroundColor: color,
+                            border: "3px solid #333",
+                            borderRadius: "8px",
+                            cursor: "pointer",
+                            display: "flex",
+                            flexDirection: "column",
+                            alignItems: "center",
+                            justifyContent: "center",
+                            gap: "8px",
+                            fontWeight: "bold",
+                            color: "white",
+                            textShadow: "1px 1px 2px black",
+                            transition: "transform 0.2s",
+                          }}
+                          onMouseEnter={(e) => e.currentTarget.style.transform = "scale(1.05)"}
+                          onMouseLeave={(e) => e.currentTarget.style.transform = "scale(1)"}
+                        >
+                          <div style={{ fontSize: "24px" }}>🐫</div>
+                          <div style={{ fontSize: "28px", fontWeight: "bold" }}>{values[0]}</div>
+                          <div style={{ fontSize: "14px" }}>🪙</div>
+                        </button>
+                      ) : (
+                        <div style={{
+                          width: "80px",
+                          height: "100px",
+                          backgroundColor: "#ccc",
+                          border: "3px solid #999",
+                          borderRadius: "8px",
+                          display: "flex",
+                          alignItems: "center",
+                          justifyContent: "center",
+                          fontSize: "14px",
+                          color: "#666",
+                          fontStyle: "italic"
+                        }}>
+                          All taken
+                        </div>
+                      )}
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
+
+            {/* Your Bets */}
+            {playerBets[socket?.id || ""] && playerBets[socket.id].length > 0 && (
+              <div style={{
+                background: "rgba(64, 224, 208, 0.1)",
+                padding: "20px",
+                borderRadius: "12px",
+                border: "3px solid var(--turquoise)"
+              }}>
+                <h3 style={{
+                  fontFamily: "'Cinzel', serif",
+                  fontSize: "18px",
+                  color: "var(--turquoise-dark)",
+                  marginBottom: "12px",
+                  textAlign: "center"
+                }}>
+                  📜 Your Bets This Round
+                </h3>
+                <div style={{ display: "flex", gap: "12px", justifyContent: "center", flexWrap: "wrap" }}>
+                  {playerBets[socket.id].map((bet, index) => (
+                    <div
+                      key={index}
+                      style={{
+                        background: "linear-gradient(135deg, var(--papyrus) 0%, var(--sand-light) 100%)",
+                        padding: "12px 20px",
+                        borderRadius: "8px",
+                        border: "3px solid var(--gold)",
+                        display: "flex",
+                        alignItems: "center",
+                        gap: "8px",
+                        fontWeight: "bold",
+                        fontSize: "16px",
+                        fontFamily: "'Cinzel', serif"
+                      }}
+                    >
+                      🐫 {bet.color.toUpperCase()}: {bet.value} 🪙
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
+          </div>
         </div>
-        <button onClick={handleMove}>Move Camel</button>
       </div>
     </ProtectedRoute>
   )
