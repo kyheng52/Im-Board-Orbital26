@@ -43,7 +43,7 @@ export default function Home() {
       return
     }
     setError("")
-    navigate(`/lobby/${roomCode}?username=${username}`)
+    navigate(`/lobby/${roomCode.toLowerCase()}?username=${username}`)
   }
 
   return (

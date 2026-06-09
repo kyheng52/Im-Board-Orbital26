@@ -22,8 +22,10 @@ function initSocket(io) {
 
     socket.on("joinRoom", ({ roomId, username }) => {
       socket.join(roomId);
-      const isNewPlayer = joinRoom(roomId, username, socket.id);
+      const isNewPlayer = joinRoom(roomId, socket.uid, username, socket.id);
       const players = getPlayers(roomId);
+      const socketsInRoom = io.sockets.adapter.rooms.get(roomId);
+      console.log(`[joinRoom] roomId="${roomId}" username="${username}" isNewPlayer=${isNewPlayer} players=${JSON.stringify(players.map(p => p.username))} socketsInRoom=${JSON.stringify([...(socketsInRoom || [])])}`);
 
       if (isNewPlayer) {
         io.to(roomId).emit("roomUpdate", { players });

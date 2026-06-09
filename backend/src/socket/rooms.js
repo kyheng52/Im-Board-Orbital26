@@ -1,15 +1,15 @@
 const rooms = {};
 
-function joinRoom(roomId, username, socketId) {
+function joinRoom(roomId, uid, username, socketId) {
     if (!rooms[roomId]) {
         rooms[roomId] = [];
     }
-    const existingPlayer = rooms[roomId].find(player => player.username === username);
+    const existingPlayer = rooms[roomId].find(player => player.uid === uid);
     if (existingPlayer) {
         existingPlayer.socketId = socketId;
         return false;
     } else {
-        rooms[roomId].push({ username, socketId });
+        rooms[roomId].push({ uid, username, socketId });
         return true;
     }
 }

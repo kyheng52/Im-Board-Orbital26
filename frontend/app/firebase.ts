@@ -1,5 +1,5 @@
 import { initializeApp } from "firebase/app"
-import { getAuth, GoogleAuthProvider } from "firebase/auth"
+import { getAuth, GoogleAuthProvider, inMemoryPersistence, setPersistence } from "firebase/auth"
 import { getFirestore } from "firebase/firestore"
 
 const firebaseConfig = {
@@ -15,7 +15,9 @@ const firebaseConfig = {
 const app = initializeApp(firebaseConfig)
 
 // auth — used for sign-in, sign-out, and listening to auth state changes.
+// inMemoryPersistence ensures each tab has its own isolated auth state.
 export const auth = getAuth(app)
+setPersistence(auth, inMemoryPersistence)
 
 // googleProvider — pre-configured OAuth provider passed to signInWithPopup/Redirect.
 export const googleProvider = new GoogleAuthProvider()

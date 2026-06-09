@@ -21,9 +21,6 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [loading, setLoading] = useState(true)
 
   useEffect(() => {
-    // onAuthStateChanged fires immediately with the current user (or null),
-    // then on every subsequent sign-in / sign-out. Returning the unsubscribe
-    // function cleans up the listener when the provider unmounts.
     const unsubscribe = onAuthStateChanged(auth, (firebaseUser) => {
       setUser(firebaseUser)
       setLoading(false)

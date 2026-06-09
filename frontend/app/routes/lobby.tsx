@@ -1,19 +1,39 @@
 import { useEffect, useState } from "react"
-import { useParams, useSearchParams, useNavigate } from "react-router"
+import { useParams, useNavigate } from "react-router"
+import { doc, getDoc } from "firebase/firestore"
+import { db } from "../firebase"
+import { useAuth } from "../authContext"
 import { useSocket } from "../socketContext"
 import ProtectedRoute from "~/protectedRoute"
 
 export default function Lobby() {
   const { roomId } = useParams()
-  const [searchParams] = useSearchParams()
-  const username = searchParams.get("username")
   const navigate = useNavigate()
   const [players, setPlayers] = useState<{ username: string; socketId: string }[]>([])
   const { socket } = useSocket()
+  const { user } = useAuth()
+  const [username, setUsername] = useState("")
 
   useEffect(() => {
-    if (!socket) {
-      console.log("Lobby: waiting for socket to be ready")
+    async function fetchUsername() {
+      if (!user) return
+      try {
+        const userDoc = await getDoc(doc(db, "users", user.uid))
+        if (userDoc.exists()) {
+          setUsername(userDoc.data().username)
+        } else {
+          console.error("Lobby: no username document found for uid:", user.uid)
+        }
+      } catch (err) {
+        console.error("Lobby: failed to fetch username:", err)
+      }
+    }
+    fetchUsername()
+  }, [user])
+
+  useEffect(() => {
+    if (!socket || !username) {
+      console.log("Lobby: waiting for socket and username to be ready")
       return
     }
 
@@ -26,7 +46,7 @@ export default function Lobby() {
 
     const handleStartGameBroadcast = () => {
       console.log("Start game broadcast received, navigating to game")
-      navigate(`/game/${roomId}?username=${username}`)
+      navigate(`/game/${roomId}`)
     }
 
     const joinCurrentRoom = () => {

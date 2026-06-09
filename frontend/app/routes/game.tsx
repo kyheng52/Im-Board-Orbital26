@@ -1,5 +1,8 @@
 import { useState, useEffect } from "react"
-import { useParams, useSearchParams } from "react-router"
+import { useParams } from "react-router"
+import { doc, getDoc } from "firebase/firestore"
+import { db } from "../firebase"
+import { useAuth } from "../authContext"
 import { useSocket } from "../socketContext"
 import ProtectedRoute from "~/protectedRoute"
 import { PyramidIcon } from "~/components/PyramidIcon"
@@ -14,8 +17,8 @@ const camels = [
 
 export default function Game() {
   const { roomId } = useParams()
-  const [searchParams] = useSearchParams()
-  const username = searchParams.get("username")
+  const { user } = useAuth()
+  const [username, setUsername] = useState("")
   const [board, setBoard] = useState<string[][]>(Array(17).fill(null).map(() => []))
   const [availableDice, setAvailableDice] = useState<string[]>(["yellow", "green", "purple", "red", "blue"])
   const [isRolling, setIsRolling] = useState(false)
@@ -30,7 +33,18 @@ export default function Game() {
   const { socket } = useSocket()
 
   useEffect(() => {
-    if (!socket) return
+    async function fetchUsername() {
+      if (!user) return
+      const userDoc = await getDoc(doc(db, "users", user.uid))
+      if (userDoc.exists()) {
+        setUsername(userDoc.data().username)
+      }
+    }
+    fetchUsername()
+  }, [user])
+
+  useEffect(() => {
+    if (!socket || !username) return
 
     const handleUpdateGameState = ({ board, availableDice, currentTurnSocketId }: any) => {
       if (board) setBoard(board)
@@ -112,6 +126,7 @@ export default function Game() {
       socket.off("connect", joinCurrentRoom)
     }
   }, [socket, roomId, username])
+
 
   function handleRollDice() {
     socket?.emit("rollDice", { roomId })
