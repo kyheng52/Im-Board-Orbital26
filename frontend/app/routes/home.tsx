@@ -33,6 +33,16 @@ export default function Home() {
     navigate(`/lobby/${newRoomId}?username=${username}`)
   }
 
+  function roomCreateWithBots() {
+    if (!username) {
+      setError("Username not loaded yet, please wait")
+      return
+    }
+    setError("")
+    const newRoomId = Math.random().toString(36).substring(2, 8)
+    navigate(`/game/${newRoomId}?mode=bots`)
+  }
+
   function roomJoin() {
     if (!username) {
       setError("Username not loaded yet, please wait")
@@ -179,6 +189,19 @@ export default function Home() {
                   }}
                 >
                   ✨ Create Race Room ✨
+                </button>
+                <button
+                  onClick={roomCreateWithBots}
+                  className="egyptian-button egyptian-button-turquoise"
+                  disabled={!username}
+                  style={{
+                    width: "100%",
+                    fontSize: "20px",
+                    padding: "18px",
+                    marginTop: "12px"
+                  }}
+                >
+                  🤖 Play vs Bots (Solo) 🤖
                 </button>
               </div>
             </div>

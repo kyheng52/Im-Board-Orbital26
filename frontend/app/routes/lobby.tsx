@@ -13,6 +13,8 @@ export default function Lobby() {
   const { socket } = useSocket()
   const { user } = useAuth()
   const [username, setUsername] = useState("")
+  const isBotMode = typeof window !== "undefined"
+    && new URLSearchParams(window.location.search).get("mode") === "bots"
 
   useEffect(() => {
     async function fetchUsername() {
@@ -77,7 +79,11 @@ export default function Lobby() {
       console.error("Socket not connected")
       return
     }
-    socket.emit("startGame", { roomId })
+    if (isBotMode) {
+      socket.emit("startBotGame", { roomId })
+    } else {
+      socket.emit("startGame", { roomId })
+    }
   }
 
   return (
@@ -301,7 +307,7 @@ export default function Lobby() {
           {/* Start Game Button */}
           <button
             onClick={handleStartGame}
-            disabled={!socket || players.length < 2}
+            disabled={!socket || (!isBotMode && players.length < 2)}
             className="egyptian-button"
             style={{
               width: "100%",
@@ -311,10 +317,16 @@ export default function Lobby() {
               letterSpacing: "2px"
             }}
           >
-            {!socket ? "🔌 Connecting to the Oracle..." : players.length < 2 ? "⏳ Gathering More Racers..." : "🏁 Begin the Great Race! 🏁"}
+            {!socket
+              ? "🔌 Connecting to the Oracle..."
+              : isBotMode
+                ? "🤖 Begin Solo Race vs Bots! 🤖"
+                : players.length < 2
+                  ? "⏳ Gathering More Racers..."
+                  : "🏁 Begin the Great Race! 🏁"}
           </button>
 
-          {players.length < 2 && (
+          {!isBotMode && players.length < 2 && (
             <div style={{
               marginTop: "20px",
               padding: "20px",
