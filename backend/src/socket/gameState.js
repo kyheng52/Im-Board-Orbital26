@@ -1,10 +1,8 @@
-//This is a temporary implementation of the game state to show the implementation of the multiplayer
-//Full game logic will be completed later
-
 const gameStates = {};
 
 const COLORS = ["yellow", "green", "purple", "red", "blue"];
-const DICE_VALUES = [1, 1, 2, 2, 3, 3]; // Two sides each of 1, 2, 3
+const DICE_VALUES = [1, 1, 2, 2, 3, 3];
+const BOT_PREFIX = "bot_";
 
 function initGame(roomId) {
     // Initialize board with 17 positions (0-16)
@@ -21,7 +19,7 @@ function initGame(roomId) {
     // Initialize betting cards: each color has [5, 3, 2] tokens
     const bettingCards = {};
     COLORS.forEach((color) => {
-        bettingCards[color] = [5, 3, 2]; // Available cards for each color
+        bettingCards[color] = [5, 3, 2, 2]; // Available cards for each color
     });
 
     gameStates[roomId] = {
@@ -30,11 +28,12 @@ function initGame(roomId) {
         rolledDice: [],
         players: [], // Array of player socketIds
         currentTurnIndex: 0, // Index into players array
-        playersWhoRolledThisRound: [], // Track who has rolled in current dice round
         playerCoins: {}, // Map of socketId -> coin count
         playerNames: {}, // Map of socketId -> username
         bettingCards, // Map of color -> array of available card values [5, 3, 2]
-        playerBets: {} // Map of socketId -> array of {color, value} bets taken this round
+        playerBets: {}, // Map of socketId -> array of {color, value} bets taken this round
+        roundStartCoins: {}, // Snapshot of coins at the start of each round
+        overallBets: { winner: [], loser: [] } // Permanent bets on overall race winner/loser
     };
 }
 
@@ -43,6 +42,7 @@ function addPlayer(roomId, socketId, username) {
     if (!gameStates[roomId].players.includes(socketId)) {
         gameStates[roomId].players.push(socketId);
         gameStates[roomId].playerCoins[socketId] = 3; // Start with 3 coins
+        gameStates[roomId].roundStartCoins[socketId] = 3;
         gameStates[roomId].playerNames[socketId] = username;
     }
 }
@@ -93,16 +93,9 @@ function rollDice(roomId, socketId) {
         return { error: "Not your turn" };
     }
 
-    // Check if this player has already rolled this round
-    if (state.playersWhoRolledThisRound.includes(socketId)) {
-        return { error: "You already rolled this round" };
-    }
-
-    // If all dice have been rolled, reset for new round
+    // Check if there are dice left to roll this leg
     if (state.availableDice.length === 0) {
-        state.availableDice = [...COLORS];
-        state.rolledDice = [];
-        state.playersWhoRolledThisRound = [];
+        return { error: "No dice left to roll this leg" };
     }
 
     // Pick a random die from available dice
@@ -140,24 +133,26 @@ function rollDice(roomId, socketId) {
     state.availableDice.splice(randomIndex, 1);
     state.rolledDice.push(selectedColor);
 
-    // Mark this player as having rolled this round
-    state.playersWhoRolledThisRound.push(socketId);
-
     // Move to next player's turn
     state.currentTurnIndex = (state.currentTurnIndex + 1) % state.players.length;
 
-    // If all players have rolled this round, reset for next round
-    if (state.playersWhoRolledThisRound.length === state.players.length) {
-        state.playersWhoRolledThisRound = [];
-    }
+    // Reward the roller with 1 coin
+    state.playerCoins[socketId] += 1;
 
-    // Check if round is over (all dice rolled) AFTER movement is complete
+    // Check win condition: any camel at or beyond the last tile
+    const gameOver = state.board[state.board.length - 1].length > 0;
+
+    // Check if round is over (all dice rolled)
     const roundOver = state.availableDice.length === 0;
 
     let roundResults = null;
-    if (roundOver) {
-        // Call endRound AFTER all movement is done
+    if (roundOver || gameOver) {
         roundResults = endRound(roomId);
+    }
+
+    let gameResults = null;
+    if (gameOver) {
+        gameResults = endGame(roomId);
     }
 
     return {
@@ -168,7 +163,10 @@ function rollDice(roomId, socketId) {
         rolledDice: state.rolledDice,
         currentTurnSocketId: getCurrentTurnSocketId(roomId),
         roundOver,
-        roundResults
+        roundResults,
+        gameOver,
+        gameResults,
+        actorId: socketId
     };
 }
 
@@ -237,7 +235,91 @@ function takeBettingCard(roomId, socketId, color) {
         playerBets: state.playerBets,
         currentTurnSocketId: getCurrentTurnSocketId(roomId),
         roundOver,
-        roundResults
+        roundResults,
+        actorId: socketId,
+        cardColor: color
+    };
+}
+
+function takeOverallBet(roomId, socketId, type, color) {
+    if (!gameStates[roomId]) return null;
+    const state = gameStates[roomId];
+
+    if (getCurrentTurnSocketId(roomId) !== socketId) {
+        return { error: "Not your turn" };
+    }
+    if (type !== "winner" && type !== "loser") {
+        return { error: "Invalid bet type" };
+    }
+    if (!COLORS.includes(color)) {
+        return { error: "Invalid color" };
+    }
+
+    state.overallBets[type].push({ socketId, color });
+    state.currentTurnIndex = (state.currentTurnIndex + 1) % state.players.length;
+
+    return {
+        overallBets: state.overallBets,
+        currentTurnSocketId: getCurrentTurnSocketId(roomId)
+    };
+}
+
+function getOverallBets(roomId) {
+    if (!gameStates[roomId]) return null;
+    return gameStates[roomId].overallBets;
+}
+
+function endGame(roomId) {
+    if (!gameStates[roomId]) return null;
+    const state = gameStates[roomId];
+
+    // Build full camel ranking from the board
+    const camelRanking = [];
+    for (let pos = state.board.length - 1; pos >= 0; pos--) {
+        for (let i = state.board[pos].length - 1; i >= 0; i--) {
+            camelRanking.push(state.board[pos][i]);
+        }
+    }
+
+    const overallWinner = camelRanking[0] ?? null;
+    const overallLoser = camelRanking[camelRanking.length - 1] ?? null;
+    const OVERALL_PAYOUTS = [8, 5, 3, 2, 1];
+
+    // Score overall winner bets in placement order
+    let correctWinnerCount = 0;
+    for (const bet of state.overallBets.winner) {
+        if (bet.color === overallWinner) {
+            state.playerCoins[bet.socketId] += OVERALL_PAYOUTS[correctWinnerCount] ?? 1;
+            correctWinnerCount++;
+        } else {
+            state.playerCoins[bet.socketId] -= 1;
+        }
+    }
+
+    // Score overall loser bets in placement order
+    let correctLoserCount = 0;
+    for (const bet of state.overallBets.loser) {
+        if (bet.color === overallLoser) {
+            state.playerCoins[bet.socketId] += OVERALL_PAYOUTS[correctLoserCount] ?? 1;
+            correctLoserCount++;
+        } else {
+            state.playerCoins[bet.socketId] -= 1;
+        }
+    }
+
+    // Sort players by coins descending
+    const playerStandings = state.players
+        .map(socketId => ({
+            socketId,
+            username: state.playerNames[socketId],
+            coins: state.playerCoins[socketId]
+        }))
+        .sort((a, b) => b.coins - a.coins);
+
+    return {
+        winningCamel: overallWinner,
+        losingCamel: overallLoser,
+        playerStandings
     };
 }
 
@@ -246,57 +328,56 @@ function endRound(roomId) {
 
     const state = gameStates[roomId];
 
-    // Find the winning camel (furthest from tile 0, and if tied, the one on top)
-    let winningPosition = -1;
-    let winningCamel = null;
-
+    // Build full camel ranking: furthest position first, top of stack first within a tile
+    const ranking = [];
     for (let pos = state.board.length - 1; pos >= 0; pos--) {
-        if (state.board[pos].length > 0) {
-            winningPosition = pos;
-            // The camel on top is the last one in the array
-            winningCamel = state.board[pos][state.board[pos].length - 1];
-            break;
+        for (let i = state.board[pos].length - 1; i >= 0; i--) {
+            ranking.push(state.board[pos][i]);
         }
     }
+    const firstPlace = ranking[0] ?? null;
+    const secondPlace = ranking[1] ?? null;
 
     const results = {
-        winningCamel,
-        winningPosition,
+        winningCamel: firstPlace,
+        winningPosition: firstPlace ? state.board.findIndex(tile => tile.includes(firstPlace)) : -1,
         playerResults: {}
     };
 
     // Calculate scores for each player
     for (const socketId of state.players) {
         const playerBets = state.playerBets[socketId] || [];
-        let coinsWon = 0;
+        let betCoins = 0;
 
         for (const bet of playerBets) {
-            if (bet.color === winningCamel) {
-                // Correct bet: gain tokens
-                coinsWon += bet.value;
+            if (bet.color === firstPlace) {
+                betCoins += bet.value;   // 1st place: full card value
+            } else if (bet.color === secondPlace) {
+                betCoins += 1;           // 2nd place: earn 1
             } else {
-                // Wrong bet: lose 1 token
-                coinsWon -= 1;
+                betCoins -= 1;           // 3rd–5th place: lose 1
             }
         }
 
-        state.playerCoins[socketId] += coinsWon;
+        state.playerCoins[socketId] += betCoins;
+        const totalGained = state.playerCoins[socketId] - (state.roundStartCoins[socketId] || 0);
         results.playerResults[socketId] = {
             bets: playerBets,
-            coinsWon,
+            coinsWon: totalGained,
             newTotal: state.playerCoins[socketId]
         };
+        // Snapshot for next round
+        state.roundStartCoins[socketId] = state.playerCoins[socketId];
     }
 
     // Reset for next round
     state.availableDice = [...COLORS];
     state.rolledDice = [];
-    state.playersWhoRolledThisRound = [];
     state.playerBets = {};
 
     // Reset betting cards
     COLORS.forEach((color) => {
-        state.bettingCards[color] = [5, 3, 2];
+        state.bettingCards[color] = [5, 3, 2, 2];
     });
 
     // DON'T reset board - camels stay in their positions for next round
@@ -314,6 +395,23 @@ function getPlayerBets(roomId) {
     return gameStates[roomId].playerBets;
 }
 
+function addBot(roomId, botIndex, botName) {
+    if (!gameStates[roomId]) return null;
+    const botId = `${BOT_PREFIX}${botIndex}`;
+    if (!gameStates[roomId].players.includes(botId)) {
+        gameStates[roomId].players.push(botId);
+        gameStates[roomId].playerCoins[botId] = 3;
+        gameStates[roomId].roundStartCoins[botId] = 3;
+        gameStates[roomId].playerNames[botId] = botName;
+    }
+    return botId;
+}
+
+function isBotTurn(roomId) {
+    const currentId = getCurrentTurnSocketId(roomId);
+    return currentId !== null && currentId.startsWith(BOT_PREFIX);
+}
+
 module.exports = {
     initGame,
     rollDice,
@@ -326,5 +424,9 @@ module.exports = {
     getPlayerCoins,
     takeBettingCard,
     getBettingCards,
-    getPlayerBets
+    getPlayerBets,
+    takeOverallBet,
+    getOverallBets,
+    addBot,
+    isBotTurn
 };

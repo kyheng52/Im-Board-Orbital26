@@ -1,6 +1,66 @@
 const { joinRoom, leaveRoom, getPlayers } = require("./rooms");
-const { initGame, rollDice, getGameState, addPlayer, startGame, getCurrentTurnSocketId, getPlayerCoins, takeBettingCard, getBettingCards, getPlayerBets } = require("./gameState");
+const { initGame, rollDice, getGameState, addPlayer, startGame, getCurrentTurnSocketId, getPlayerCoins, takeBettingCard, getBettingCards, getPlayerBets, takeOverallBet, getOverallBets, addBot, isBotTurn } = require("./gameState");
+const { selectBestAction } = require("../game/monteCarlo");
 const admin = require("../firebaseAdmin");
+
+function broadcastRollResult(io, roomId, result) {
+  const state = getGameState(roomId);
+  const actorName = state?.playerNames[result.actorId] ?? "Unknown";
+  io.to(roomId).emit("diceRolled", {
+    ...result,
+    moveInfo: { actorId: result.actorId, actorName, action: "rolled" }
+  });
+  if (result.currentTurnSocketId) {
+    io.to(roomId).emit("turnUpdate", { currentTurnSocketId: result.currentTurnSocketId });
+  }
+  const playerCoins = getPlayerCoins(roomId);
+  io.to(roomId).emit("coinsUpdate", { playerCoins });
+  if (result.roundOver && result.roundResults) {
+    io.to(roomId).emit("coinsUpdate", { playerCoins });
+    const bettingCards = getBettingCards(roomId);
+    const playerBets = getPlayerBets(roomId);
+    io.to(roomId).emit("bettingCardsUpdate", { bettingCards, playerBets });
+  }
+  if (result.gameOver && result.gameResults) {
+    io.to(roomId).emit("gameOver", result.gameResults);
+  }
+}
+
+function processBotTurn(io, roomId) {
+  if (!isBotTurn(roomId)) return;
+
+  const state = getGameState(roomId);
+  if (!state) return;
+  if (state.board[state.board.length - 1].length > 0) return; // game over
+
+  const botId = getCurrentTurnSocketId(roomId);
+  const action = selectBestAction(state, botId);
+
+  if (action.type === 'roll') {
+    const result = rollDice(roomId, botId);
+    if (result && !result.error) {
+      broadcastRollResult(io, roomId, result);
+      if (result.gameOver) return;
+    }
+  } else if (action.type === 'bet') {
+    const result = takeBettingCard(roomId, botId, action.color);
+    if (result && !result.error) {
+      const state = getGameState(roomId);
+      const actorName = state?.playerNames[botId] ?? "Bot";
+      io.to(roomId).emit("bettingCardsUpdate", {
+        bettingCards: result.bettingCards,
+        playerBets: result.playerBets,
+        moveInfo: { actorId: botId, actorName, action: "bet", color: result.cardColor }
+      });
+      if (result.currentTurnSocketId) {
+        io.to(roomId).emit("turnUpdate", { currentTurnSocketId: result.currentTurnSocketId });
+      }
+    }
+  }
+
+  // Schedule next bot turn after a delay so the frontend can animate
+  setTimeout(() => processBotTurn(io, roomId), 1500);
+}
 
 function initSocket(io) {
   io.use(async (socket, next) => {
@@ -27,14 +87,16 @@ function initSocket(io) {
       const socketsInRoom = io.sockets.adapter.rooms.get(roomId);
       console.log(`[joinRoom] roomId="${roomId}" username="${username}" isNewPlayer=${isNewPlayer} players=${JSON.stringify(players.map(p => p.username))} socketsInRoom=${JSON.stringify([...(socketsInRoom || [])])}`);
 
+      // If is new player, broadcast to everyone in lobby to update players list
+      // If reconnecting player, only update itself
       if (isNewPlayer) {
         io.to(roomId).emit("roomUpdate", { players });
       } else {
         socket.emit("roomUpdate", { players });
       }
 
-      // Initialize game when first player joins
-      if (players.length === 1) {
+      // Initialize game only when the first new player joins (not on reconnects)
+      if (isNewPlayer && players.length === 1) {
         initGame(roomId);
       }
 
@@ -56,6 +118,10 @@ function initSocket(io) {
       const bettingCards = getBettingCards(roomId);
       const playerBets = getPlayerBets(roomId);
       io.to(roomId).emit("bettingCardsUpdate", { bettingCards, playerBets });
+
+      // Send overall bets
+      const overallBets = getOverallBets(roomId);
+      socket.emit("overallBetsUpdate", { overallBets });
 
       // Check if game has started and send current turn info
       const currentTurnSocketId = getCurrentTurnSocketId(roomId);
@@ -87,32 +153,48 @@ function initSocket(io) {
       }, 500);
     });
 
+    socket.on("startBotGame", ({ roomId }) => {
+      const existingState = getGameState(roomId);
+      if (!existingState) return;
+      // Prevent double-starting if client reconnects and re-emits startBotGame
+      if (existingState.players.some(id => id.startsWith("bot_"))) return;
+
+      console.log(`Starting bot game in room ${roomId}`);
+
+      addBot(roomId, 0, "Bot 1");
+      addBot(roomId, 1, "Bot 2");
+      addBot(roomId, 2, "Bot 3");
+
+      io.to(roomId).emit("startGame");
+
+      setTimeout(() => {
+        const turnInfo = startGame(roomId);
+        const currentTurnSocketId = turnInfo?.currentTurnSocketId;
+
+        console.log(`Bot game started in room ${roomId}, first turn: ${currentTurnSocketId}`);
+
+        // Send updated coins so bots appear in the scoreboard
+        const playerCoins = getPlayerCoins(roomId);
+        io.to(roomId).emit("coinsUpdate", { playerCoins });
+
+        if (currentTurnSocketId) {
+          io.to(roomId).emit("turnUpdate", { currentTurnSocketId });
+        }
+
+        // If first turn is a bot, kick off bot processing
+        setTimeout(() => processBotTurn(io, roomId), 800);
+      }, 500);
+    });
+
     socket.on("rollDice", ({ roomId }) => {
       const result = rollDice(roomId, socket.id);
 
       if (result && result.error) {
-        // Send error only to the player who tried to roll
         socket.emit("rollError", { message: result.error });
       } else if (result !== null) {
-        // Broadcast successful roll to all players
-        io.to(roomId).emit("diceRolled", result);
-
-        // Notify about turn change
-        if (result.currentTurnSocketId) {
-          io.to(roomId).emit("turnUpdate", { currentTurnSocketId: result.currentTurnSocketId });
-        }
-
-        // If round is over, update coins and betting cards
-        // (Don't emit roundEnd separately - it's handled in diceRolled event)
-        if (result.roundOver && result.roundResults) {
-          // Update coins for all players
-          const playerCoins = getPlayerCoins(roomId);
-          io.to(roomId).emit("coinsUpdate", { playerCoins });
-
-          // Send updated betting cards and bets
-          const bettingCards = getBettingCards(roomId);
-          const playerBets = getPlayerBets(roomId);
-          io.to(roomId).emit("bettingCardsUpdate", { bettingCards, playerBets });
+        broadcastRollResult(io, roomId, result);
+        if (!result.gameOver) {
+          setTimeout(() => processBotTurn(io, roomId), 800);
         }
       }
     });
@@ -123,31 +205,44 @@ function initSocket(io) {
       if (result && result.error) {
         socket.emit("rollError", { message: result.error });
       } else if (result !== null) {
-        // Broadcast updated betting cards and bets to all players
+        const state = getGameState(roomId);
+        const actorName = state?.playerNames[socket.id] ?? "Unknown";
         io.to(roomId).emit("bettingCardsUpdate", {
           bettingCards: result.bettingCards,
-          playerBets: result.playerBets
+          playerBets: result.playerBets,
+          moveInfo: { actorId: socket.id, actorName, action: "bet", color: result.cardColor }
         });
-
-        // Notify about turn change
         if (result.currentTurnSocketId) {
           io.to(roomId).emit("turnUpdate", { currentTurnSocketId: result.currentTurnSocketId });
         }
-
-        // If round is over (rare case when taking last card ends round)
         if (result.roundOver && result.roundResults) {
-          // Send the round results
           io.to(roomId).emit("roundEnd", result.roundResults);
-
-          // Update coins for all players
           const playerCoins = getPlayerCoins(roomId);
           io.to(roomId).emit("coinsUpdate", { playerCoins });
-
-          // Send updated betting cards and bets
           const bettingCards = getBettingCards(roomId);
           const playerBets = getPlayerBets(roomId);
           io.to(roomId).emit("bettingCardsUpdate", { bettingCards, playerBets });
         }
+        setTimeout(() => processBotTurn(io, roomId), 800);
+      }
+    });
+
+    socket.on("overallBet", ({ roomId, type, color }) => {
+      const result = takeOverallBet(roomId, socket.id, type, color);
+
+      if (result && result.error) {
+        socket.emit("rollError", { message: result.error });
+      } else if (result !== null) {
+        const state = getGameState(roomId);
+        const actorName = state?.playerNames[socket.id] ?? "Unknown";
+        io.to(roomId).emit("overallBetsUpdate", {
+          overallBets: result.overallBets,
+          moveInfo: { actorId: socket.id, actorName, action: "overallBet", betType: type, color }
+        });
+        if (result.currentTurnSocketId) {
+          io.to(roomId).emit("turnUpdate", { currentTurnSocketId: result.currentTurnSocketId });
+        }
+        setTimeout(() => processBotTurn(io, roomId), 800);
       }
     });
 

@@ -54,20 +54,10 @@ export default function Login() {
       <div className="papyrus-card fade-in" style={{ maxWidth: "500px", width: "100%", zIndex: 1 }}>
         <h1 className="egyptian-title">Camel Up</h1>
 
-        <p style={{
-          textAlign: "center",
-          color: "var(--hieroglyph)",
-          marginBottom: "32px",
-          fontSize: "18px",
-          fontStyle: "italic"
-        }}>
-          🐪 Welcome back to the race of the pharaohs 🐪
-        </p>
-
         <div style={{ display: "flex", flexDirection: "column", gap: "20px" }}>
           <input
             type="email"
-            placeholder="📜 Your Email"
+            placeholder="Email"
             value={email}
             onChange={e => setEmail(e.target.value)}
             className="egyptian-input"
@@ -76,7 +66,7 @@ export default function Login() {
 
           <input
             type="password"
-            placeholder="🔑 Your Password"
+            placeholder="Password"
             value={password}
             onChange={e => setPassword(e.target.value)}
             className="egyptian-input"
@@ -119,7 +109,7 @@ export default function Login() {
               color: "var(--hieroglyph)",
               fontSize: "16px"
             }}>
-              New to the caravan? <Link to="/signup">Join the Race</Link>
+              New player? <Link to="/signup">Sign up here</Link>
             </p>
           </div>
         </div>
