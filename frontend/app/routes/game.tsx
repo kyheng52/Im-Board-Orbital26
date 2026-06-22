@@ -189,7 +189,7 @@ export default function Game() {
       <div style={{
         minHeight: "100vh",
         padding: "20px",
-        background: "linear-gradient(180deg, #87CEEB 0%, #E8C07D 60%, #D4A574 100%)",
+        background: "transparent",
         position: "relative",
         overflow: "auto"
       }}>
@@ -238,7 +238,7 @@ export default function Game() {
                 margin: 0,
                 textAlign: "center"
               }}>
-                🏛️ Room: {roomId?.toUpperCase()}
+                Room: {roomId?.toUpperCase()}
               </h2>
             </div>
 
@@ -257,7 +257,7 @@ export default function Game() {
                 textTransform: "uppercase",
                 letterSpacing: "2px"
               }}>
-                💰 Player Fortunes
+                Players
               </h3>
               <div style={{ display: "flex", flexDirection: "column", gap: "8px" }}>
                 {Object.entries(playerCoins).map(([socketId, data]) => (
@@ -467,7 +467,7 @@ export default function Game() {
               boxShadow: "0 12px 40px rgba(0, 0, 0, 0.5)",
               textAlign: "center"
             }}>
-              ⚡ YOUR TURN! ⚡
+              YOUR TURN!
             </div>
           )}
 
@@ -495,10 +495,10 @@ export default function Game() {
             textShadow: "2px 2px 4px rgba(0, 0, 0, 0.3)"
           }}>
             {isMyTurn
-              ? "🎲 Your Turn - Make Your Move! 🎲"
+              ? "Your Turn!"
               : currentTurnSocketId?.startsWith("bot_")
-                ? "🤖 Bot is thinking... 🤖"
-                : "⏳ Waiting for Other Racers... ⏳"}
+                ? "Bot is thinking..."
+                : "Waiting for Other Racers"}
           </div>
 
           {/* Circular Race Track */}
@@ -698,7 +698,7 @@ export default function Game() {
                   className="egyptian-button"
                   style={{ fontSize: "18px", padding: "16px 32px" }}
                 >
-                  {isRolling ? "🎲 Rolling..." : !isMyTurn ? "Not Your Turn" : "🎲 Roll Dice"}
+                  {isRolling ? "Rolling..." : !isMyTurn ? "Not Your Turn" : "Roll Dice"}
                 </button>
 
                 <button
@@ -707,7 +707,7 @@ export default function Game() {
                   className="egyptian-button egyptian-button-turquoise"
                   style={{ fontSize: "18px", padding: "16px 32px" }}
                 >
-                  {showBettingCards ? "Hide Cards" : "🎴 Place Bet"}
+                  {showBettingCards ? "Hide Cards" : "Place Bet"}
                 </button>
 
                 <button
@@ -716,7 +716,7 @@ export default function Game() {
                   className="egyptian-button"
                   style={{ fontSize: "18px", padding: "16px 32px", background: "linear-gradient(135deg, var(--terracotta) 0%, var(--terracotta-dark) 100%)", borderColor: "var(--terracotta-dark)" }}
                 >
-                  {showOverallBets ? "Hide Overall" : "🏁 Overall Bet"}
+                  {showOverallBets ? "Hide Overall" : "Overall Bet"}
                 </button>
               </div>
             </div>
@@ -737,7 +737,7 @@ export default function Game() {
                   marginBottom: "16px",
                   textAlign: "center"
                 }}>
-                  🎴 Choose Your Bet
+                  Choose Your Bet
                 </h3>
                 <div style={{ display: "flex", gap: "16px", flexWrap: "wrap", justifyContent: "center" }}>
                   {Object.entries(bettingCards).map(([color, values]) => (
@@ -757,7 +757,7 @@ export default function Game() {
                         textTransform: "uppercase",
                         fontFamily: "'Cinzel', serif"
                       }}>
-                        🐫 {color}
+                        {color}
                       </div>
                       {values.length > 0 ? (
                         <button
@@ -825,11 +825,8 @@ export default function Game() {
                   marginBottom: "6px",
                   textAlign: "center"
                 }}>
-                  🏁 Overall Race Bet
+                  Overall Race Bet
                 </h3>
-                <p style={{ textAlign: "center", fontSize: "13px", color: "var(--hieroglyph)", marginBottom: "20px" }}>
-                  Bet on who wins or loses the entire race. Payout order: 8 → 5 → 3 → 2 → 1 🪙. Wrong bets lose 1 🪙.
-                </p>
 
                 {(["winner", "loser"] as const).map(type => (
                   <div key={type} style={{ marginBottom: type === "winner" ? "20px" : 0 }}>
@@ -841,7 +838,7 @@ export default function Game() {
                       marginBottom: "12px",
                       textAlign: "center"
                     }}>
-                      {type === "winner" ? "🥇 Overall Winner" : "💀 Overall Loser"}
+                      {type === "winner" ? "Overall Winner" : "Overall Loser"}
                     </div>
                     <div style={{ display: "flex", gap: "12px", justifyContent: "center", flexWrap: "wrap" }}>
                       {["yellow", "green", "purple", "red", "blue"].map(color => {
@@ -904,7 +901,7 @@ export default function Game() {
                   marginBottom: "12px",
                   textAlign: "center"
                 }}>
-                  📜 Your Bets This Round
+                  Your Bets This Round
                 </h3>
                 <div style={{ display: "flex", gap: "12px", justifyContent: "center", flexWrap: "wrap" }}>
                   {playerBets[socket.id].map((bet, index) => (
@@ -923,7 +920,7 @@ export default function Game() {
                         fontFamily: "'Cinzel', serif"
                       }}
                     >
-                      🐫 {bet.color.toUpperCase()}: {bet.value} 🪙
+                      <span style={{ backgroundColor: bet.color, padding: "2px 8px", borderRadius: "4px", color: "white", textShadow: "1px 1px 2px black" }}>{bet.color.toUpperCase()}</span>: {bet.value} 🪙
                     </div>
                   ))}
                 </div>
@@ -945,7 +942,7 @@ export default function Game() {
                   marginBottom: "12px",
                   textAlign: "center"
                 }}>
-                  🏁 Your Overall Bets
+                  Your Overall Bets
                 </h3>
                 <div style={{ display: "flex", gap: "12px", justifyContent: "center", flexWrap: "wrap" }}>
                   {overallBets.winner.filter(b => b.socketId === socket?.id).map((bet, i) => (
