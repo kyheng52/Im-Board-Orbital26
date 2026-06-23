@@ -51,6 +51,12 @@ export default function Lobby() {
       navigate(`/game/${roomId}`)
     }
 
+    const handleJoinError = ({ message }: { message: string }) => {
+      console.error("Join error:", message)
+      alert(message)
+      navigate("/home")
+    }
+
     const joinCurrentRoom = () => {
       console.log("Joining room:", roomId, "as", username)
       socket.emit("joinRoom", { roomId, username })
@@ -58,6 +64,7 @@ export default function Lobby() {
 
     socket.on("roomUpdate", handleRoomUpdate)
     socket.on("startGame", handleStartGameBroadcast)
+    socket.on("joinError", handleJoinError)
     socket.on("connect", joinCurrentRoom)
 
     if (socket.connected) {
@@ -70,6 +77,7 @@ export default function Lobby() {
     return () => {
       socket.off("roomUpdate", handleRoomUpdate)
       socket.off("startGame", handleStartGameBroadcast)
+      socket.off("joinError", handleJoinError)
       socket.off("connect", joinCurrentRoom)
     }
   }, [socket, roomId, username, navigate])

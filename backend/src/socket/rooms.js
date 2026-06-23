@@ -29,4 +29,28 @@ function getPlayers(roomId) {
     return rooms[roomId] || [];
 }
 
-module.exports = { joinRoom, leaveRoom, getPlayers }
+function getPlayerBySocketId(socketId) {
+    for (const roomId in rooms) {
+        const player = rooms[roomId].find(p => p.socketId === socketId);
+        if (player) {
+            return { ...player, roomId };
+        }
+    }
+    return null;
+}
+
+function getPlayerByUid(roomId, uid) {
+    if (!rooms[roomId]) return null;
+    return rooms[roomId].find(p => p.uid === uid) || null;
+}
+
+function getRoomIdBySocketId(socketId) {
+    for (const roomId in rooms) {
+        if (rooms[roomId].find(p => p.socketId === socketId)) {
+            return roomId;
+        }
+    }
+    return null;
+}
+
+module.exports = { joinRoom, leaveRoom, getPlayers, getPlayerBySocketId, getPlayerByUid, getRoomIdBySocketId }

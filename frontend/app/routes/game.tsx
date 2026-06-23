@@ -1,5 +1,5 @@
 import { useState, useEffect, useRef } from "react"
-import { useParams, useSearchParams } from "react-router"
+import { useParams, useSearchParams, useNavigate } from "react-router"
 import { doc, getDoc } from "firebase/firestore"
 import { db } from "../firebase"
 import { useAuth } from "../authContext"
@@ -10,6 +10,7 @@ import { PyramidIcon } from "~/components/PyramidIcon"
 export default function Game() {
   const { roomId } = useParams()
   const [searchParams] = useSearchParams()
+  const navigate = useNavigate()
   const isBotMode = searchParams.get("mode") === "bots"
   const botGameStarted = useRef(false)
   const { user } = useAuth()
@@ -34,6 +35,8 @@ export default function Game() {
   const notifIdRef = useRef(0)
   const [roundEndData, setRoundEndData] = useState<{ winningCamel: string; playerResults: Record<string, { bets: any[]; coinsWon: number; newTotal: number }> } | null>(null)
   const [gameOverData, setGameOverData] = useState<{ winningCamel: string; playerStandings: Array<{ socketId: string; username: string; coins: number }> } | null>(null)
+  const [disconnectedPlayers, setDisconnectedPlayers] = useState<Record<string, { username: string; timeRemaining: number }>>({})
+  const [gameEndedData, setGameEndedData] = useState<{ reason: string; message: string } | null>(null)
   const totalSpaces = 17
   const { socket } = useSocket()
 
@@ -121,6 +124,52 @@ export default function Game() {
       }
     }
 
+    const handlePlayerDisconnected = ({ uid, username, timeRemaining }: any) => {
+      console.log(`Player ${username} disconnected, ${timeRemaining}s to reconnect`)
+      setDisconnectedPlayers(prev => ({
+        ...prev,
+        [uid]: { username, timeRemaining }
+      }))
+    }
+
+    const handleDisconnectionUpdate = ({ uid, timeRemaining }: any) => {
+      setDisconnectedPlayers(prev => {
+        if (!prev[uid]) return prev
+        return {
+          ...prev,
+          [uid]: { ...prev[uid], timeRemaining }
+        }
+      })
+    }
+
+    const handlePlayerReconnected = ({ uid, username }: any) => {
+      console.log(`Player ${username} reconnected`)
+      setDisconnectedPlayers(prev => {
+        const newState = { ...prev }
+        delete newState[uid]
+        return newState
+      })
+      addNotification({ actorName: username, action: "reconnected" })
+    }
+
+    const handlePlayerRemoved = ({ uid, username, reason }: any) => {
+      console.log(`Player ${username} removed: ${reason}`)
+      setDisconnectedPlayers(prev => {
+        const newState = { ...prev }
+        delete newState[uid]
+        return newState
+      })
+      addNotification({ actorName: username, action: "removed" })
+    }
+
+    const handleGameEnded = ({ reason, message }: any) => {
+      console.log(`Game ended: ${reason} - ${message}`)
+      setGameEndedData({ reason, message })
+      setTimeout(() => {
+        navigate("/home")
+      }, 5000)
+    }
+
     const joinCurrentRoom = () => {
       socket.emit("joinRoom", { roomId, username })
       if (isBotMode && !botGameStarted.current) {
@@ -137,6 +186,11 @@ export default function Game() {
     socket.on("bettingCardsUpdate", handleBettingCardsUpdate)
     socket.on("gameOver", handleGameOver)
     socket.on("overallBetsUpdate", handleOverallBetsUpdate)
+    socket.on("playerDisconnected", handlePlayerDisconnected)
+    socket.on("disconnectionUpdate", handleDisconnectionUpdate)
+    socket.on("playerReconnected", handlePlayerReconnected)
+    socket.on("playerRemoved", handlePlayerRemoved)
+    socket.on("gameEnded", handleGameEnded)
     socket.on("connect", joinCurrentRoom)
 
     if (socket.connected) {
@@ -152,9 +206,14 @@ export default function Game() {
       socket.off("bettingCardsUpdate", handleBettingCardsUpdate)
       socket.off("gameOver", handleGameOver)
       socket.off("overallBetsUpdate", handleOverallBetsUpdate)
+      socket.off("playerDisconnected", handlePlayerDisconnected)
+      socket.off("disconnectionUpdate", handleDisconnectionUpdate)
+      socket.off("playerReconnected", handlePlayerReconnected)
+      socket.off("playerRemoved", handlePlayerRemoved)
+      socket.off("gameEnded", handleGameEnded)
       socket.off("connect", joinCurrentRoom)
     }
-  }, [socket, roomId, username])
+  }, [socket, roomId, username, navigate])
 
 
   function handleRollDice() {
@@ -295,6 +354,136 @@ export default function Game() {
               </div>
             </div>
           </div>
+
+          {/* Game Ended Overlay */}
+          {gameEndedData && (
+            <div style={{
+              position: "fixed",
+              top: 0, left: 0, right: 0, bottom: 0,
+              background: "rgba(0,0,0,0.85)",
+              display: "flex",
+              alignItems: "center",
+              justifyContent: "center",
+              zIndex: 3500
+            }}>
+              <div style={{
+                background: "linear-gradient(135deg, var(--terracotta) 0%, var(--terracotta-dark) 100%)",
+                border: "6px solid var(--terracotta-dark)",
+                borderRadius: "24px",
+                padding: "48px 64px",
+                textAlign: "center",
+                boxShadow: "0 16px 48px rgba(0,0,0,0.6)",
+                minWidth: "400px"
+              }}>
+                <div style={{ fontSize: "56px", marginBottom: "16px" }}>⚠️</div>
+                <h2 style={{
+                  fontFamily: "'Cinzel', serif",
+                  fontSize: "36px",
+                  color: "white",
+                  margin: "0 0 16px 0"
+                }}>
+                  Game Ended
+                </h2>
+                <p style={{
+                  fontSize: "18px",
+                  color: "white",
+                  marginBottom: "24px",
+                  lineHeight: "1.5"
+                }}>
+                  {gameEndedData.message}
+                </p>
+                <p style={{
+                  fontSize: "14px",
+                  color: "rgba(255,255,255,0.8)",
+                  fontStyle: "italic"
+                }}>
+                  Returning to home in 5 seconds...
+                </p>
+              </div>
+            </div>
+          )}
+
+          {/* Disconnected Players Overlay */}
+          {Object.keys(disconnectedPlayers).length > 0 && (
+            <div style={{
+              position: "fixed",
+              top: "20px",
+              right: "20px",
+              background: "linear-gradient(135deg, rgba(204, 85, 0, 0.95) 0%, rgba(160, 60, 0, 0.95) 100%)",
+              border: "4px solid var(--terracotta-dark)",
+              borderRadius: "16px",
+              padding: "20px 24px",
+              boxShadow: "0 8px 24px rgba(0,0,0,0.5)",
+              zIndex: 2000,
+              minWidth: "280px"
+            }}>
+              <h3 style={{
+                fontFamily: "'Cinzel', serif",
+                fontSize: "18px",
+                color: "white",
+                margin: "0 0 16px 0",
+                textAlign: "center",
+                textTransform: "uppercase",
+                letterSpacing: "1px"
+              }}>
+                ⚠️ Players Disconnected
+              </h3>
+              {Object.entries(disconnectedPlayers).map(([uid, data]) => (
+                <div
+                  key={uid}
+                  style={{
+                    background: "rgba(255,255,255,0.15)",
+                    borderRadius: "10px",
+                    padding: "12px 16px",
+                    marginBottom: "10px",
+                    border: "2px solid rgba(255,255,255,0.3)"
+                  }}
+                >
+                  <div style={{
+                    fontWeight: "bold",
+                    fontSize: "16px",
+                    color: "white",
+                    marginBottom: "6px",
+                    fontFamily: "'Cinzel', serif"
+                  }}>
+                    {data.username}
+                  </div>
+                  <div style={{
+                    fontSize: "14px",
+                    color: "rgba(255,255,255,0.9)",
+                    display: "flex",
+                    alignItems: "center",
+                    gap: "8px"
+                  }}>
+                    <span>⏱️</span>
+                    <span>Reconnecting: {data.timeRemaining}s</span>
+                  </div>
+                  {data.timeRemaining <= 10 && (
+                    <div style={{
+                      marginTop: "6px",
+                      fontSize: "12px",
+                      color: "#ffeb3b",
+                      fontWeight: "bold"
+                    }}>
+                      Removing soon!
+                    </div>
+                  )}
+                </div>
+              ))}
+              <div style={{
+                marginTop: "12px",
+                padding: "8px",
+                background: "rgba(255,255,255,0.1)",
+                borderRadius: "8px",
+                fontSize: "12px",
+                color: "rgba(255,255,255,0.8)",
+                textAlign: "center",
+                fontStyle: "italic"
+              }}>
+                Game continues if they reconnect
+              </div>
+            </div>
+          )}
 
           {/* Game Over Overlay */}
           {gameOverData && (
@@ -1025,6 +1214,8 @@ export default function Game() {
                 {notif.action === "rolled" && `rolled the ${notif.color} camel — moved ${notif.value}`}
                 {notif.action === "bet" && `placed a bet on ${notif.color}`}
                 {notif.action === "overallBet" && `overall ${notif.betType} bet on ${notif.color}`}
+                {notif.action === "reconnected" && `reconnected to the game`}
+                {notif.action === "removed" && `was removed from the game`}
               </div>
             </div>
           ))}

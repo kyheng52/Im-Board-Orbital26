@@ -1,7 +1,11 @@
-const { joinRoom, leaveRoom, getPlayers } = require("./rooms");
-const { initGame, rollDice, getGameState, addPlayer, startGame, getCurrentTurnSocketId, getPlayerCoins, takeBettingCard, getBettingCards, getPlayerBets, takeOverallBet, getOverallBets, addBot, isBotTurn } = require("./gameState");
+const { joinRoom, leaveRoom, getPlayers, getPlayerBySocketId, getPlayerByUid, getRoomIdBySocketId } = require("./rooms");
+const { initGame, rollDice, getGameState, addPlayer, startGame, getCurrentTurnSocketId, getPlayerCoins, takeBettingCard, getBettingCards, getPlayerBets, takeOverallBet, getOverallBets, addBot, isBotTurn, migratePlayerSocketId, markPlayerDisconnected, isPlayerDisconnected, getDisconnectedPlayer, clearDisconnectionTimers, removeDisconnectedPlayer, getDisconnectedPlayers, isHumanPlayer } = require("./gameState");
 const { selectBestAction } = require("../game/monteCarlo");
 const admin = require("../firebaseAdmin");
+
+const RECONNECTION_TIMEOUT = 30000; // 30 seconds
+const COUNTDOWN_INTERVAL = 5000; // Update every 5 seconds
+const MAX_PLAYERS_PER_ROOM = 8;
 
 function broadcastRollResult(io, roomId, result) {
   const state = getGameState(roomId);
@@ -82,7 +86,76 @@ function initSocket(io) {
 
     socket.on("joinRoom", ({ roomId, username }) => {
       socket.join(roomId);
-      const isNewPlayer = joinRoom(roomId, socket.uid, username, socket.id);
+      const uid = socket.uid;
+
+      // Check if this player was disconnected and is now reconnecting
+      if (isPlayerDisconnected(roomId, uid)) {
+        console.log(`[RECONNECT] Player ${username} (uid: ${uid}) is reconnecting to room ${roomId}`);
+
+        const disconnectedData = getDisconnectedPlayer(roomId, uid);
+        const oldSocketId = disconnectedData.socketId;
+
+        // Clear the disconnection timers
+        clearDisconnectionTimers(roomId, uid);
+
+        // Migrate all game state from old socket ID to new socket ID
+        migratePlayerSocketId(roomId, oldSocketId, socket.id, uid);
+
+        // Update the rooms registry (already done by joinRoom, but this is a reconnect)
+        const isNewPlayer = joinRoom(roomId, uid, username, socket.id);
+
+        // Remove from disconnected players
+        delete getGameState(roomId).disconnectedPlayers[uid];
+
+        // Broadcast reconnection to all players
+        io.to(roomId).emit("playerReconnected", { uid, username });
+
+        // Send full game state to reconnected player
+        const gameState = getGameState(roomId);
+        socket.emit("updateGameState", {
+          board: gameState.board,
+          availableDice: gameState.availableDice,
+          currentTurnSocketId: getCurrentTurnSocketId(roomId)
+        });
+
+        // Send coin updates
+        const playerCoins = getPlayerCoins(roomId);
+        socket.emit("coinsUpdate", { playerCoins });
+
+        // Send betting cards and player bets
+        const bettingCards = getBettingCards(roomId);
+        const playerBets = getPlayerBets(roomId);
+        socket.emit("bettingCardsUpdate", { bettingCards, playerBets });
+
+        // Send overall bets
+        const overallBets = getOverallBets(roomId);
+        socket.emit("overallBetsUpdate", { overallBets });
+
+        // If it's their turn, notify them
+        const currentTurnSocketId = getCurrentTurnSocketId(roomId);
+        if (currentTurnSocketId === socket.id) {
+          socket.emit("turnUpdate", { currentTurnSocketId });
+          io.to(roomId).emit("turnUpdate", { currentTurnSocketId });
+        }
+
+        console.log(`[RECONNECT] Successfully reconnected ${username} to room ${roomId}`);
+        return;
+      }
+
+      // Check if room is full (max 8 players)
+      const currentPlayers = getPlayers(roomId);
+      const existingPlayer = currentPlayers.find(p => p.uid === uid);
+
+      if (!existingPlayer && currentPlayers.length >= MAX_PLAYERS_PER_ROOM) {
+        console.log(`[JOIN REJECTED] Room ${roomId} is full (${currentPlayers.length}/${MAX_PLAYERS_PER_ROOM} players)`);
+        socket.emit("joinError", {
+          message: `Room is full. Maximum ${MAX_PLAYERS_PER_ROOM} players allowed.`
+        });
+        return;
+      }
+
+      // Normal join flow (not a reconnection)
+      const isNewPlayer = joinRoom(roomId, uid, username, socket.id);
       const players = getPlayers(roomId);
       const socketsInRoom = io.sockets.adapter.rooms.get(roomId);
       console.log(`[joinRoom] roomId="${roomId}" username="${username}" isNewPlayer=${isNewPlayer} players=${JSON.stringify(players.map(p => p.username))} socketsInRoom=${JSON.stringify([...(socketsInRoom || [])])}`);
@@ -101,7 +174,7 @@ function initSocket(io) {
       }
 
       // Add player to game state after game is initialized
-      addPlayer(roomId, socket.id, username);
+      addPlayer(roomId, socket.id, username, uid);
 
       const gameState = getGameState(roomId);
       socket.emit("updateGameState", {
@@ -247,8 +320,134 @@ function initSocket(io) {
     });
 
     socket.on("disconnect", () => {
-      leaveRoom(socket.id);
       console.log("Player disconnected:", socket.id);
+
+      const playerData = getPlayerBySocketId(socket.id);
+      if (!playerData) {
+        console.log("No player data found for disconnected socket");
+        return;
+      }
+
+      const { uid, username, roomId } = playerData;
+      const gameState = getGameState(roomId);
+
+      // If no game state, just remove from lobby
+      if (!gameState) {
+        leaveRoom(socket.id);
+        return;
+      }
+
+      // Check if this is a bot (bots don't disconnect, only humans)
+      if (!isHumanPlayer(socket.id)) {
+        return;
+      }
+
+      // Check if we're in bot mode (1 human + 3 bots)
+      const players = gameState.players;
+      const humanPlayers = players.filter(id => isHumanPlayer(id));
+      const isBotMode = humanPlayers.length === 1 && players.length === 4;
+
+      if (isBotMode) {
+        // In bot mode, if the human disconnects, end the game immediately
+        console.log(`[BOT MODE] Human player ${username} disconnected, ending game`);
+        io.to(roomId).emit("gameEnded", {
+          reason: "playerDisconnected",
+          message: "The player has disconnected. Game ended."
+        });
+        // Don't remove from rooms yet in case they want to see the message
+        return;
+      }
+
+      // Mark player as disconnected
+      markPlayerDisconnected(roomId, uid, socket.id, username);
+      console.log(`[DISCONNECT] Player ${username} (uid: ${uid}) marked as disconnected`);
+
+      // Broadcast disconnection with countdown
+      io.to(roomId).emit("playerDisconnected", {
+        uid,
+        username,
+        timeRemaining: RECONNECTION_TIMEOUT / 1000
+      });
+
+      // Set up countdown interval (every 5 seconds)
+      const intervalId = setInterval(() => {
+        const disconnected = getDisconnectedPlayer(roomId, uid);
+        if (!disconnected) {
+          clearInterval(intervalId);
+          return;
+        }
+
+        const elapsed = Date.now() - disconnected.disconnectTime;
+        const remaining = Math.max(0, Math.ceil((RECONNECTION_TIMEOUT - elapsed) / 1000));
+
+        if (remaining > 0) {
+          io.to(roomId).emit("disconnectionUpdate", {
+            uid,
+            timeRemaining: remaining
+          });
+        }
+      }, COUNTDOWN_INTERVAL);
+
+      // Store interval ID
+      gameState.disconnectedPlayers[uid].intervalId = intervalId;
+
+      // Set up timeout for removal after 30 seconds
+      const timeoutId = setTimeout(() => {
+        const stillDisconnected = isPlayerDisconnected(roomId, uid);
+        if (!stillDisconnected) {
+          console.log(`[TIMEOUT] Player ${username} already reconnected, skipping removal`);
+          return;
+        }
+
+        console.log(`[TIMEOUT] Player ${username} did not reconnect within 30s, removing from game`);
+
+        const removalResult = removeDisconnectedPlayer(roomId, uid);
+        if (!removalResult) {
+          console.log(`[TIMEOUT] Failed to remove player ${username}`);
+          return;
+        }
+
+        // Broadcast player removal
+        io.to(roomId).emit("playerRemoved", {
+          uid,
+          username,
+          reason: "timeout"
+        });
+
+        // Update turn if necessary
+        const currentTurnSocketId = getCurrentTurnSocketId(roomId);
+        if (currentTurnSocketId) {
+          io.to(roomId).emit("turnUpdate", { currentTurnSocketId });
+        }
+
+        // Update coin display
+        const playerCoins = getPlayerCoins(roomId);
+        io.to(roomId).emit("coinsUpdate", { playerCoins });
+
+        // Check if game should end (not enough players)
+        const remainingPlayers = getGameState(roomId)?.players || [];
+        const remainingHumans = remainingPlayers.filter(id => isHumanPlayer(id));
+
+        if (remainingHumans.length === 0) {
+          io.to(roomId).emit("gameEnded", {
+            reason: "noPlayers",
+            message: "All players have disconnected. Game ended."
+          });
+        } else if (remainingPlayers.length < 2) {
+          io.to(roomId).emit("gameEnded", {
+            reason: "notEnoughPlayers",
+            message: "Not enough players to continue. Game ended."
+          });
+        }
+
+        // Continue with bot turns if applicable
+        setTimeout(() => processBotTurn(io, roomId), 800);
+      }, RECONNECTION_TIMEOUT);
+
+      // Store timeout ID
+      gameState.disconnectedPlayers[uid].timeoutId = timeoutId;
+
+      // Don't call leaveRoom yet - keep them in the room registry for potential reconnection
     });
   });
 }

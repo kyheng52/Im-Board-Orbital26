@@ -33,17 +33,24 @@ function initGame(roomId) {
         bettingCards, // Map of color -> array of available card values [5, 3, 2]
         playerBets: {}, // Map of socketId -> array of {color, value} bets taken this round
         roundStartCoins: {}, // Snapshot of coins at the start of each round
-        overallBets: { winner: [], loser: [] } // Permanent bets on overall race winner/loser
+        overallBets: { winner: [], loser: [] }, // Permanent bets on overall race winner/loser
+        playerUids: {}, // Map of socketId -> Firebase UID
+        uidToSocketId: {}, // Map of Firebase UID -> current socketId
+        disconnectedPlayers: {} // Map of uid -> {socketId (old), username, disconnectTime, timeoutId, intervalId}
     };
 }
 
-function addPlayer(roomId, socketId, username) {
+function addPlayer(roomId, socketId, username, uid = null) {
     if (!gameStates[roomId]) return;
     if (!gameStates[roomId].players.includes(socketId)) {
         gameStates[roomId].players.push(socketId);
         gameStates[roomId].playerCoins[socketId] = 3; // Start with 3 coins
         gameStates[roomId].roundStartCoins[socketId] = 3;
         gameStates[roomId].playerNames[socketId] = username;
+        if (uid) {
+            gameStates[roomId].playerUids[socketId] = uid;
+            gameStates[roomId].uidToSocketId[uid] = socketId;
+        }
     }
 }
 
@@ -412,6 +419,147 @@ function isBotTurn(roomId) {
     return currentId !== null && currentId.startsWith(BOT_PREFIX);
 }
 
+function migratePlayerSocketId(roomId, oldSocketId, newSocketId, uid) {
+    if (!gameStates[roomId]) return false;
+    const state = gameStates[roomId];
+
+    // Update players array
+    const playerIndex = state.players.indexOf(oldSocketId);
+    if (playerIndex !== -1) {
+        state.players[playerIndex] = newSocketId;
+    }
+
+    // Migrate player data
+    if (state.playerCoins[oldSocketId] !== undefined) {
+        state.playerCoins[newSocketId] = state.playerCoins[oldSocketId];
+        delete state.playerCoins[oldSocketId];
+    }
+
+    if (state.playerNames[oldSocketId] !== undefined) {
+        state.playerNames[newSocketId] = state.playerNames[oldSocketId];
+        delete state.playerNames[oldSocketId];
+    }
+
+    if (state.roundStartCoins[oldSocketId] !== undefined) {
+        state.roundStartCoins[newSocketId] = state.roundStartCoins[oldSocketId];
+        delete state.roundStartCoins[oldSocketId];
+    }
+
+    if (state.playerBets[oldSocketId] !== undefined) {
+        state.playerBets[newSocketId] = state.playerBets[oldSocketId];
+        delete state.playerBets[oldSocketId];
+    }
+
+    // Migrate overall bets
+    state.overallBets.winner.forEach(bet => {
+        if (bet.socketId === oldSocketId) bet.socketId = newSocketId;
+    });
+    state.overallBets.loser.forEach(bet => {
+        if (bet.socketId === oldSocketId) bet.socketId = newSocketId;
+    });
+
+    // Update UID mappings
+    if (state.playerUids[oldSocketId] !== undefined) {
+        delete state.playerUids[oldSocketId];
+    }
+    state.playerUids[newSocketId] = uid;
+    state.uidToSocketId[uid] = newSocketId;
+
+    return true;
+}
+
+function markPlayerDisconnected(roomId, uid, socketId, username) {
+    if (!gameStates[roomId]) return null;
+    const state = gameStates[roomId];
+
+    state.disconnectedPlayers[uid] = {
+        socketId,
+        username,
+        disconnectTime: Date.now(),
+        timeoutId: null,
+        intervalId: null
+    };
+
+    return state.disconnectedPlayers[uid];
+}
+
+function isPlayerDisconnected(roomId, uid) {
+    if (!gameStates[roomId]) return false;
+    return gameStates[roomId].disconnectedPlayers[uid] !== undefined;
+}
+
+function getDisconnectedPlayer(roomId, uid) {
+    if (!gameStates[roomId]) return null;
+    return gameStates[roomId].disconnectedPlayers[uid] || null;
+}
+
+function clearDisconnectionTimers(roomId, uid) {
+    if (!gameStates[roomId] || !gameStates[roomId].disconnectedPlayers[uid]) return;
+
+    const disconnected = gameStates[roomId].disconnectedPlayers[uid];
+    if (disconnected.timeoutId) {
+        clearTimeout(disconnected.timeoutId);
+    }
+    if (disconnected.intervalId) {
+        clearInterval(disconnected.intervalId);
+    }
+}
+
+function removeDisconnectedPlayer(roomId, uid) {
+    if (!gameStates[roomId]) return null;
+    const state = gameStates[roomId];
+
+    const disconnected = state.disconnectedPlayers[uid];
+    if (!disconnected) return null;
+
+    // Clear timers
+    clearDisconnectionTimers(roomId, uid);
+
+    const oldSocketId = disconnected.socketId;
+    const username = disconnected.username;
+
+    // Find player index for turn adjustment
+    const playerIndex = state.players.indexOf(oldSocketId);
+
+    // Remove from players array
+    if (playerIndex !== -1) {
+        state.players.splice(playerIndex, 1);
+
+        // Adjust current turn index if necessary
+        if (state.currentTurnIndex >= state.players.length && state.players.length > 0) {
+            state.currentTurnIndex = 0;
+        } else if (state.currentTurnIndex > playerIndex) {
+            state.currentTurnIndex--;
+        }
+    }
+
+    // Remove player data
+    delete state.playerCoins[oldSocketId];
+    delete state.playerNames[oldSocketId];
+    delete state.roundStartCoins[oldSocketId];
+    delete state.playerBets[oldSocketId];
+    delete state.playerUids[oldSocketId];
+    delete state.uidToSocketId[uid];
+
+    // Remove overall bets
+    state.overallBets.winner = state.overallBets.winner.filter(bet => bet.socketId !== oldSocketId);
+    state.overallBets.loser = state.overallBets.loser.filter(bet => bet.socketId !== oldSocketId);
+
+    // Remove from disconnected players
+    delete state.disconnectedPlayers[uid];
+
+    return { uid, username, oldSocketId, playerIndex };
+}
+
+function getDisconnectedPlayers(roomId) {
+    if (!gameStates[roomId]) return {};
+    return gameStates[roomId].disconnectedPlayers;
+}
+
+function isHumanPlayer(socketId) {
+    return !socketId.startsWith(BOT_PREFIX);
+}
+
 module.exports = {
     initGame,
     rollDice,
@@ -428,5 +576,13 @@ module.exports = {
     takeOverallBet,
     getOverallBets,
     addBot,
-    isBotTurn
+    isBotTurn,
+    migratePlayerSocketId,
+    markPlayerDisconnected,
+    isPlayerDisconnected,
+    getDisconnectedPlayer,
+    clearDisconnectionTimers,
+    removeDisconnectedPlayer,
+    getDisconnectedPlayers,
+    isHumanPlayer
 };
