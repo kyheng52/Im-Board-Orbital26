@@ -97,20 +97,6 @@ The frontend dev server will start on **http://localhost:5173**.
 
 ---
 
-### Docker (frontend only)
-
-A Dockerfile is included in `frontend/` for building the frontend as a production image:
-
-```bash
-cd frontend
-docker build -t im-board-frontend .
-docker run -p 3000:3000 im-board-frontend
-```
-
-The backend does not have a Dockerfile and still needs to run separately.
-
----
-
 ### Tech stack reference
 
 | Layer    | Technology                                      |
