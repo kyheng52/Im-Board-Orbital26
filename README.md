@@ -6,7 +6,7 @@ Repository for Orbital project I'm Board.
 
 ### Prerequisites
 
-- [Node.js](https://nodejs.org/) v18 or higher
+- [Node.js](https://nodejs.org/) v20 or higher
 - A Firebase project (the team's shared project or your own)
 
 ---
@@ -53,10 +53,9 @@ The backend uses Firebase Admin SDK and requires a service account key.
 
 ### 4. Install dependencies
 
-Run this from the **root** of the repository, then in each sub-package:
+Install dependencies for the frontend and backend separately:
 
 ```bash
-npm install              # root deps (firebase-admin)
 cd frontend && npm install
 cd ../backend && npm install
 ```
@@ -71,6 +70,8 @@ npm start
 ```
 
 The backend server will start on **http://localhost:3001**.
+
+> Note: the frontend has the backend URL hardcoded to `http://localhost:3001` in `frontend/app/socket.ts`. If you change the backend port, update that file too.
 
 ---
 
@@ -89,10 +90,24 @@ The frontend dev server will start on **http://localhost:5173**.
 
 ### Multiplayer testing
 
-1. Open 2 private windows and sign in/create 2 different user accounts
-2. Create a room lobby on one user account, and join the room using room code with the other user
-3. Check that the lobby details are updated simultaneously in real time to reflec the users in the lobby
-4. Enter the game room, check that the game state on all players screens are updated simultaneously
+1. Open 2 private windows and sign in or create 2 different user accounts (you will be prompted to set a username on first login).
+2. Create a room lobby on one user account, and join the room using the room code with the other user.
+3. Check that the lobby details are updated simultaneously in real time to reflect the users in the lobby.
+4. Enter the game room and check that the game state on all player screens updates simultaneously.
+
+---
+
+### Docker (frontend only)
+
+A Dockerfile is included in `frontend/` for building the frontend as a production image:
+
+```bash
+cd frontend
+docker build -t im-board-frontend .
+docker run -p 3000:3000 im-board-frontend
+```
+
+The backend does not have a Dockerfile and still needs to run separately.
 
 ---
 
