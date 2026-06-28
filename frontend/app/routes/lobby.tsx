@@ -17,6 +17,7 @@ export default function Lobby() {
     && new URLSearchParams(window.location.search).get("mode") === "bots"
 
   useEffect(() => {
+    // Loads the username from Firestore for the currently signed in user
     async function fetchUsername() {
       if (!user) return
       try {
@@ -41,22 +42,26 @@ export default function Lobby() {
 
     console.log("Lobby: socket is ready, setting up handlers")
 
+    // Updates the player list when the server sends a room update event
     const handleRoomUpdate = ({ players }: { players: { username: string; socketId: string }[] }) => {
       console.log("Room update received:", players)
       setPlayers(players)
     }
 
+    // Navigates to the game page when the server broadcasts the start game event.
     const handleStartGameBroadcast = () => {
       console.log("Start game broadcast received, navigating to game")
       navigate(`/game/${roomId}`)
     }
 
+    // Alerts the user with the error message and redirects them to the home page.
     const handleJoinError = ({ message }: { message: string }) => {
       console.error("Join error:", message)
       alert(message)
       navigate("/home")
     }
 
+    // Emits the joinRoom event to the server for this room and username.
     const joinCurrentRoom = () => {
       console.log("Joining room:", roomId, "as", username)
       socket.emit("joinRoom", { roomId, username })
@@ -82,6 +87,7 @@ export default function Lobby() {
     }
   }, [socket, roomId, username, navigate])
 
+  // Emits the appropriate start event to the server depending on whether bot mode is active.
   function handleStartGame() {
     if (!socket) {
       console.error("Socket not connected")
@@ -134,12 +140,12 @@ export default function Lobby() {
             textShadow: "3px 3px 6px rgba(0, 0, 0, 0.3), 0 0 30px rgba(255, 215, 0, 0.4)",
             letterSpacing: "3px"
           }}>
-            🎪 The Gathering Tent 🎪
+            Your Lobby
           </h1>
 
           {/* Room Code Display */}
           <div style={{
-            background: "linear-gradient(135deg, var(--gold) 0%, var(--gold-dark) 100%)",
+            background: "var(--gold-dark)",
             padding: "32px",
             borderRadius: "16px",
             border: "6px solid var(--gold-darker)",
@@ -159,7 +165,7 @@ export default function Lobby() {
                 letterSpacing: "3px",
                 fontFamily: "'Cinzel', serif"
               }}>
-                🔑 Sacred Room Code 🔑
+                Room Code
               </p>
               <p style={{
                 fontSize: "64px",
@@ -173,22 +179,12 @@ export default function Lobby() {
               }}>
                 {roomId?.toUpperCase()}
               </p>
-              <p style={{
-                fontSize: "15px",
-                color: "var(--hieroglyph-dark)",
-                textAlign: "center",
-                margin: 0,
-                fontStyle: "italic",
-                fontWeight: 500
-              }}>
-                📜 Share this code to summon your companions 📜
-              </p>
             </div>
           </div>
 
           {/* Players Section */}
           <div style={{
-            background: "linear-gradient(135deg, rgba(64, 224, 208, 0.15) 0%, rgba(64, 224, 208, 0.05) 100%)",
+            background: "rgba(64, 224, 208, 0.1)",
             padding: "32px",
             borderRadius: "16px",
             border: "4px solid var(--turquoise)",
@@ -203,7 +199,7 @@ export default function Lobby() {
               fontFamily: "'Cinzel', serif",
               textShadow: "2px 2px 4px rgba(0, 0, 0, 0.2)"
             }}>
-              🐪 Racers Assembled 🐪
+              Racers Assembled
             </h2>
 
             {players.length === 0 ? (
@@ -214,14 +210,14 @@ export default function Lobby() {
                 borderRadius: "12px",
                 border: "2px dashed var(--turquoise)"
               }}>
-                <div style={{ fontSize: "64px", marginBottom: "16px" }}>⏳</div>
+
                 <p style={{
                   fontSize: "22px",
                   marginBottom: "12px",
                   color: "var(--hieroglyph)",
                   fontWeight: 600
                 }}>
-                  The desert is quiet...
+                  Waiting...
                 </p>
                 <p style={{
                   fontSize: "16px",
@@ -244,7 +240,7 @@ export default function Lobby() {
                       key={index}
                       className="fade-in"
                       style={{
-                        background: "linear-gradient(135deg, var(--papyrus) 0%, var(--sand-light) 100%)",
+                        background: "var(--papyrus)",
                         padding: "24px",
                         borderRadius: "12px",
                         border: "4px solid var(--gold-dark)",
@@ -258,11 +254,10 @@ export default function Lobby() {
                       onMouseLeave={(e) => e.currentTarget.style.transform = "translateY(0)"}
                     >
                       <div style={{
-                        fontSize: "48px",
                         marginBottom: "12px",
                         filter: "drop-shadow(0 2px 4px rgba(0, 0, 0, 0.3))"
                       }}>
-                        🐫
+                        <img src="/cartoon-camel.png" alt="" style={{ width: "48px", height: "48px", objectFit: "contain" }} />
                       </div>
                       <p style={{
                         fontSize: "20px",
@@ -292,7 +287,7 @@ export default function Lobby() {
 
                 <div style={{
                   padding: "16px",
-                  background: "linear-gradient(135deg, var(--gold) 0%, var(--gold-dark) 100%)",
+                  background: "var(--gold-dark)",
                   borderRadius: "12px",
                   textAlign: "center",
                   border: "3px solid var(--gold-darker)",
@@ -305,7 +300,7 @@ export default function Lobby() {
                     margin: 0,
                     fontFamily: "'Cinzel', serif"
                   }}>
-                    👥 {players.length} Racer{players.length !== 1 ? 's' : ''} Ready for Glory
+                    {players.length} Player{players.length !== 1 ? 's' : ''} in Lobby
                   </p>
                 </div>
               </>
@@ -326,12 +321,12 @@ export default function Lobby() {
             }}
           >
             {!socket
-              ? "🔌 Connecting to the Oracle..."
+              ? "Connecting..."
               : isBotMode
-                ? "🤖 Begin Solo Race vs Bots! 🤖"
+                ? "Begin Solo Race vs Bots!"
                 : players.length < 2
-                  ? "⏳ Gathering More Racers..."
-                  : "🏁 Begin the Great Race! 🏁"}
+                  ? "Gathering More Racers..."
+                  : "Begin the Great Race!"}
           </button>
 
           {!isBotMode && players.length < 2 && (
@@ -349,29 +344,11 @@ export default function Lobby() {
                 margin: 0,
                 fontWeight: 600
               }}>
-                💡 At least 2 brave souls are needed to start the race
+                At least 2 players are needed to start the race
               </p>
             </div>
           )}
 
-          {/* Footer */}
-          <div style={{
-            marginTop: "32px",
-            textAlign: "center",
-            padding: "16px",
-            background: "rgba(64, 224, 208, 0.05)",
-            borderRadius: "12px",
-            border: "2px dashed var(--turquoise)"
-          }}>
-            <p style={{
-              fontSize: "15px",
-              color: "var(--hieroglyph)",
-              margin: 0,
-              fontStyle: "italic"
-            }}>
-              🏜️ The sands shift, the camels grow restless... 🏜️
-            </p>
-          </div>
         </div>
       </div>
     </ProtectedRoute>

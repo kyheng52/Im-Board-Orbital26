@@ -1,6 +1,7 @@
 import { io } from "socket.io-client"
 import { auth } from "./firebase"
 
+// Fetches a fresh auth token from the current user and opens an authenticated socket connection to the server.
 async function createSocket() {
   const user = auth.currentUser
   if (!user) {

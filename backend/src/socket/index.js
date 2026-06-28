@@ -7,6 +7,7 @@ const RECONNECTION_TIMEOUT = 30000; // 30 seconds
 const COUNTDOWN_INTERVAL = 5000; // Update every 5 seconds
 const MAX_PLAYERS_PER_ROOM = 8;
 
+// Sends the dice roll outcome to all players in the room and emits round or game end events when needed.
 function broadcastRollResult(io, roomId, result) {
   const state = getGameState(roomId);
   const actorName = state?.playerNames[result.actorId] ?? "Unknown";
@@ -30,6 +31,7 @@ function broadcastRollResult(io, roomId, result) {
   }
 }
 
+// Runs a single bot turn using Monte Carlo action selection and schedules the next bot turn after a delay.
 function processBotTurn(io, roomId) {
   if (!isBotTurn(roomId)) return;
 
@@ -66,6 +68,7 @@ function processBotTurn(io, roomId) {
   setTimeout(() => processBotTurn(io, roomId), 1500);
 }
 
+// Registers Firebase token verification middleware and all socket event handlers on the server.
 function initSocket(io) {
   io.use(async (socket, next) => {
     const token = socket.handshake.auth.token;
@@ -337,12 +340,12 @@ function initSocket(io) {
         return;
       }
 
-      // Check if this is a bot (bots don't disconnect, only humans)
+      // Check if this is a bot
       if (!isHumanPlayer(socket.id)) {
         return;
       }
 
-      // Check if we're in bot mode (1 human + 3 bots)
+      // Check if in bot mode (1 human + 3 bots)
       const players = gameState.players;
       const humanPlayers = players.filter(id => isHumanPlayer(id));
       const isBotMode = humanPlayers.length === 1 && players.length === 4;
@@ -447,7 +450,7 @@ function initSocket(io) {
       // Store timeout ID
       gameState.disconnectedPlayers[uid].timeoutId = timeoutId;
 
-      // Don't call leaveRoom yet - keep them in the room registry for potential reconnection
+      // Don't call leaveRoom yet, keep them in the room registry for potential reconnection
     });
   });
 }

@@ -1,5 +1,6 @@
 const rooms = {};
 
+// Adds a player to a room, or updates their socket ID if they already exist in the room.
 function joinRoom(roomId, uid, username, socketId) {
     if (!rooms[roomId]) {
         rooms[roomId] = [];
@@ -13,8 +14,8 @@ function joinRoom(roomId, uid, username, socketId) {
         return true;
     }
 }
-//Stores key of roomId, with value of players information in an object. Each player's information contains a username and their socketId
 
+// Removes a player from any room they are in using their socket ID, and deletes the room if it becomes empty.
 function leaveRoom(socketId) {
     for (const roomId in rooms) {
         rooms[roomId] = rooms[roomId].filter(player => player.socketId !== socketId);
@@ -23,12 +24,13 @@ function leaveRoom(socketId) {
         }
     }
 }
-//Removes a player by their socketId from the room1
 
+// Returns the list of players currently in a room.
 function getPlayers(roomId) {
     return rooms[roomId] || [];
 }
 
+// Searches all rooms for a player by socket ID and returns their data along with the room ID.
 function getPlayerBySocketId(socketId) {
     for (const roomId in rooms) {
         const player = rooms[roomId].find(p => p.socketId === socketId);
@@ -39,11 +41,13 @@ function getPlayerBySocketId(socketId) {
     return null;
 }
 
+// Returns a player in a specific room matched by their Firebase UID.
 function getPlayerByUid(roomId, uid) {
     if (!rooms[roomId]) return null;
     return rooms[roomId].find(p => p.uid === uid) || null;
 }
 
+// Searches all rooms for a socket ID and returns the ID of the room it belongs to.
 function getRoomIdBySocketId(socketId) {
     for (const roomId in rooms) {
         if (rooms[roomId].find(p => p.socketId === socketId)) {

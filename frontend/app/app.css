@@ -3,7 +3,6 @@
   100% { opacity: 0; transform: translateX(-50%) translateY(-80px); }
 }
 
-/* Egyptian Theme - Color Palette */
 :root {
   --sand-light: #F5E6D3;
   --sand: #E8C07D;
@@ -21,7 +20,6 @@
   --hieroglyph: #3E2723;
 }
 
-/* Global Styles */
 * {
   margin: 0;
   padding: 0;
@@ -46,9 +44,8 @@ h1, h2, h3 {
   text-shadow: 2px 2px 4px rgba(0, 0, 0, 0.3);
 }
 
-/* Egyptian Papyrus Card */
 .papyrus-card {
-  background: linear-gradient(135deg, var(--papyrus) 0%, var(--sand-light) 100%);
+  background: var(--papyrus);
   border: 4px solid var(--gold-dark);
   border-radius: 12px;
   padding: 30px;
@@ -58,12 +55,11 @@ h1, h2, h3 {
   position: relative;
 }
 
-/* Egyptian Gold Button */
 .egyptian-button {
   font-family: 'Cinzel', serif;
   font-weight: 600;
   padding: 14px 32px;
-  background: linear-gradient(135deg, var(--gold) 0%, var(--gold-dark) 100%);
+  background: var(--gold-dark);
   color: var(--hieroglyph-dark);
   border: 3px solid var(--gold-darker);
   border-radius: 8px;
@@ -79,26 +75,11 @@ h1, h2, h3 {
   overflow: hidden;
 }
 
-.egyptian-button::before {
-  content: '';
-  position: absolute;
-  top: 0;
-  left: -100%;
-  width: 100%;
-  height: 100%;
-  background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.4), transparent);
-  transition: left 0.5s ease;
-}
-
 .egyptian-button:hover {
   transform: translateY(-2px);
   box-shadow:
     0 6px 12px rgba(0, 0, 0, 0.4),
     inset 0 2px 4px rgba(255, 255, 255, 0.3);
-}
-
-.egyptian-button:hover::before {
-  left: 100%;
 }
 
 .egyptian-button:active {
@@ -109,19 +90,17 @@ h1, h2, h3 {
 }
 
 .egyptian-button:disabled {
-  background: linear-gradient(135deg, #999 0%, #666 100%);
+  background: #888;
   cursor: not-allowed;
   opacity: 0.6;
 }
 
-/* Turquoise Button Variant */
 .egyptian-button-turquoise {
-  background: linear-gradient(135deg, var(--turquoise) 0%, var(--turquoise-dark) 100%);
+  background: var(--turquoise-dark);
   border-color: var(--turquoise-dark);
   color: white;
 }
 
-/* Egyptian Input Field */
 .egyptian-input {
   font-family: 'Philosopher', serif;
   padding: 14px 20px;
@@ -148,7 +127,6 @@ h1, h2, h3 {
   opacity: 0.7;
 }
 
-/* Egyptian Title with Hieroglyphic Border */
 .egyptian-title {
   font-family: 'Cinzel', serif;
   font-size: 42px;
@@ -174,7 +152,6 @@ h1, h2, h3 {
   letter-spacing: 8px;
 }
 
-/* Container for auth pages */
 .auth-container {
   min-height: 100vh;
   display: flex;
@@ -185,7 +162,6 @@ h1, h2, h3 {
   z-index: 1;
 }
 
-/* Pyramid Background Decoration */
 .pyramid-decoration {
   position: fixed;
   bottom: 0;
@@ -200,9 +176,8 @@ h1, h2, h3 {
   z-index: 0;
 }
 
-/* Error Message */
 .error-message {
-  background: linear-gradient(135deg, #ff6b6b 0%, #c92a2a 100%);
+  background: #c92a2a;
   color: white;
   padding: 12px 20px;
   border-radius: 8px;
@@ -213,9 +188,8 @@ h1, h2, h3 {
   box-shadow: 0 4px 8px rgba(0, 0, 0, 0.3);
 }
 
-/* Success Message */
 .success-message {
-  background: linear-gradient(135deg, #51cf66 0%, #2f9e44 100%);
+  background: #2f9e44;
   color: white;
   padding: 12px 20px;
   border-radius: 8px;
@@ -226,7 +200,6 @@ h1, h2, h3 {
   box-shadow: 0 4px 8px rgba(0, 0, 0, 0.3);
 }
 
-/* Link Styling */
 a {
   color: var(--turquoise-dark);
   text-decoration: none;
@@ -239,7 +212,6 @@ a:hover {
   text-decoration: underline;
 }
 
-/* Decorative Hieroglyphic Border */
 .hieroglyph-border {
   border-top: 3px solid var(--gold-dark);
   border-bottom: 3px solid var(--gold-dark);
@@ -267,7 +239,18 @@ a:hover {
   bottom: -8px;
 }
 
-/* Loading Spinner - Ankh Symbol */
+.login-page .egyptian-title::after,
+.login-page .hieroglyph-border::before,
+.login-page .hieroglyph-border::after,
+.signup-page .egyptian-title::after,
+.signup-page .hieroglyph-border::before,
+.signup-page .hieroglyph-border::after,
+.setup-username-page .egyptian-title::after,
+.setup-username-page .hieroglyph-border::before,
+.setup-username-page .hieroglyph-border::after {
+  content: none;
+}
+
 .egyptian-spinner {
   display: inline-block;
   width: 40px;
@@ -283,7 +266,6 @@ a:hover {
   100% { transform: rotate(360deg); }
 }
 
-/* Move notification slide-in */
 @keyframes slideInRight {
   from {
     opacity: 0;
@@ -295,7 +277,6 @@ a:hover {
   }
 }
 
-/* Fade in animation */
 @keyframes fadeIn {
   from {
     opacity: 0;
@@ -311,7 +292,6 @@ a:hover {
   animation: fadeIn 0.6s ease-out;
 }
 
-/* Gold shimmer effect */
 @keyframes shimmer {
   0% {
     background-position: -1000px 0;
@@ -322,7 +302,7 @@ a:hover {
 }
 
 .gold-shimmer {
-  background: linear-gradient(90deg, var(--gold-dark) 0%, var(--gold) 50%, var(--gold-dark) 100%);
+  background: var(--gold-darker);
   background-size: 1000px 100%;
   animation: shimmer 3s infinite linear;
   -webkit-background-clip: text;

@@ -1,3 +1,5 @@
+import { PyramidIcon } from "./PyramidIcon"
+
 interface CircularTrackProps {
   board: string[][]
   totalSpaces: number
@@ -22,7 +24,7 @@ export function CircularTrack({ board, totalSpaces, getCamelEmoji }: CircularTra
       width: "700px",
       height: "700px",
       margin: "40px auto",
-      background: "radial-gradient(circle, rgba(255, 215, 0, 0.1) 0%, transparent 70%)",
+      background: "rgba(255, 215, 0, 0.05)",
       borderRadius: "50%"
     }}>
       {/* Center Pyramid */}
@@ -31,10 +33,9 @@ export function CircularTrack({ board, totalSpaces, getCamelEmoji }: CircularTra
         top: "50%",
         left: "50%",
         transform: "translate(-50%, -50%)",
-        fontSize: "80px",
         filter: "drop-shadow(0 4px 8px rgba(0, 0, 0, 0.3))"
       }}>
-        🏛️
+        <PyramidIcon size={80} />
       </div>
 
       {/* Circular Path Line */}
@@ -74,9 +75,7 @@ export function CircularTrack({ board, totalSpaces, getCamelEmoji }: CircularTra
               transform: "translate(-50%, -50%)",
               width: "70px",
               height: "70px",
-              background: index === 0
-                ? "linear-gradient(135deg, var(--turquoise) 0%, var(--turquoise-dark) 100%)"
-                : "linear-gradient(135deg, var(--sand) 0%, var(--sand-dark) 100%)",
+              background: index === 0 ? "var(--turquoise-dark)" : "var(--sand-dark)",
               border: `4px solid ${index === 0 ? "var(--turquoise-dark)" : "var(--gold-dark)"}`,
               borderRadius: "12px",
               display: "flex",

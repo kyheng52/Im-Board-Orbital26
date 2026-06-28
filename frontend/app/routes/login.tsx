@@ -11,7 +11,7 @@ export default function Login() {
   const [loading, setLoading] = useState(false)
   const navigate = useNavigate()
 
-  //Checks if user already has a username set up. Redirects to home page if yes, setup-username page if otherwise
+  // Checks Firestore for an existing username document and routes the user to home or username setup accordingly.
   async function redirectBasedOnUsername(uid: string) {
     const userDoc = await getDoc(doc(db, "users", uid))
     if (userDoc.exists()) {
@@ -21,6 +21,7 @@ export default function Login() {
     }
   }
 
+  // Signs the user in with email and password, then redirects based on whether a username exists
   async function handleEmailLogin() {
     setLoading(true)
     setError("")
@@ -34,6 +35,7 @@ export default function Login() {
     }
   }
 
+  // Signs the user in via Google popup, then redirects based on whether a username exists
   async function handleGoogleLogin() {
     setLoading(true)
     setError("")
@@ -48,7 +50,7 @@ export default function Login() {
   }
 
   return (
-    <div className="auth-container">
+    <div className="auth-container login-page">
       <div className="pyramid-decoration"></div>
 
       <div className="papyrus-card fade-in" style={{ maxWidth: "500px", width: "100%", zIndex: 1 }}>
@@ -81,7 +83,7 @@ export default function Login() {
             className="egyptian-button"
             disabled={loading}
           >
-            {loading ? "⏳ Loading..." : "Login"}
+            {loading ? "Loading..." : "Login"}
           </button>
 
           <div style={{
@@ -100,7 +102,7 @@ export default function Login() {
             className="egyptian-button egyptian-button-turquoise"
             disabled={loading}
           >
-            {loading ? "⏳ Loading..." : "Login with Google"}
+            {loading ? "Loading..." : "Login with Google"}
           </button>
 
           <div className="hieroglyph-border" style={{ marginTop: "12px" }}>

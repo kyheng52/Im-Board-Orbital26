@@ -10,6 +10,7 @@ interface SocketContextType {
 
 const SocketContext = createContext<SocketContextType>({ socket: null, isConnected: false })
 
+// Manages a single socket connection tied to the authenticated user, sharing it through context.
 export function SocketProvider({ children }: { children: ReactNode }) {
   const [socket, setSocket] = useState<any | null>(null)
   const [isConnected, setIsConnected] = useState(false)
@@ -24,6 +25,7 @@ export function SocketProvider({ children }: { children: ReactNode }) {
 
     let mounted = true
 
+    // Creates the socket and attaches connect and disconnect handlers, then stores it in state.
     async function setupSocket() {
       try {
         console.log("Creating socket for authenticated user")
@@ -69,6 +71,7 @@ export function SocketProvider({ children }: { children: ReactNode }) {
   )
 }
 
+// Returns the socket instance and connection status from context.
 export function useSocket() {
   return useContext(SocketContext)
 }

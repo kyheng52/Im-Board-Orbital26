@@ -28,7 +28,7 @@ Create a `.env` file inside the `frontend/` directory:
 cp frontend/.env.example frontend/.env   # if an example file exists, otherwise create it manually
 ```
 
-Populate `frontend/.env` with your Firebase project's web app config (found in the Firebase console under **Project Settings → Your apps**):
+Populate `frontend/.env` with your Firebase project's web app config (found in the Firebase console under **Project Settings > Your apps**):
 
 ```env
 VITE_FIREBASE_API_KEY=your_api_key
@@ -45,7 +45,7 @@ VITE_FIREBASE_APP_ID=your_app_id
 
 The backend uses Firebase Admin SDK and requires a service account key.
 
-1. In the Firebase console, go to **Project Settings → Service accounts**.
+1. In the Firebase console, go to **Project Settings > Service accounts**.
 2. Click **Generate new private key** and download the JSON file.
 3. Rename it to `serviceAccountKey.json` and place it at `backend/serviceAccountKey.json`.
 

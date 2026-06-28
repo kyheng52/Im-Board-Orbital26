@@ -10,6 +10,7 @@ export default function Signup() {
   const [loading, setLoading] = useState(false)
   const navigate = useNavigate()
 
+  // Creates a new account with email and password, then navigates to the username setup page.
   async function handleEmailSignup() {
     setLoading(true)
     setError("")
@@ -23,6 +24,7 @@ export default function Signup() {
     }
   }
 
+  // Creates a new account via Google popup, then navigates to the username setup page.
   async function handleGoogleSignup() {
     setLoading(true)
     setError("")
@@ -37,26 +39,16 @@ export default function Signup() {
   }
 
   return (
-    <div className="auth-container">
+    <div className="auth-container signup-page">
       <div className="pyramid-decoration"></div>
 
       <div className="papyrus-card fade-in" style={{ maxWidth: "500px", width: "100%", zIndex: 1 }}>
         <h1 className="egyptian-title">Camel Up</h1>
 
-        <p style={{
-          textAlign: "center",
-          color: "var(--hieroglyph)",
-          marginBottom: "32px",
-          fontSize: "18px",
-          fontStyle: "italic"
-        }}>
-          🏜️ Begin your journey through the desert sands 🏜️
-        </p>
-
         <div style={{ display: "flex", flexDirection: "column", gap: "20px" }}>
           <input
             type="email"
-            placeholder="📜 Your Email"
+            placeholder="Your Email"
             value={email}
             onChange={e => setEmail(e.target.value)}
             className="egyptian-input"
@@ -65,7 +57,7 @@ export default function Signup() {
 
           <input
             type="password"
-            placeholder="🔑 Choose a Password"
+            placeholder="Choose a Password"
             value={password}
             onChange={e => setPassword(e.target.value)}
             className="egyptian-input"
@@ -80,7 +72,7 @@ export default function Signup() {
             className="egyptian-button"
             disabled={loading}
           >
-            {loading ? "⏳ Creating Account..." : "Sign Up"}
+            {loading ? "Creating Account..." : "Sign Up"}
           </button>
 
           <div style={{
@@ -99,7 +91,7 @@ export default function Signup() {
             className="egyptian-button egyptian-button-turquoise"
             disabled={loading}
           >
-            {loading ? "⏳ Creating Account..." : "Sign Up with Google"}
+            {loading ? "Creating Account..." : "Sign Up with Google"}
           </button>
 
           <div className="hieroglyph-border" style={{ marginTop: "12px" }}>
@@ -108,7 +100,7 @@ export default function Signup() {
               color: "var(--hieroglyph)",
               fontSize: "16px"
             }}>
-              Already part of the caravan? <Link to="/login">Login</Link>
+              Already have an account? <Link to="/login">Login</Link>
             </p>
           </div>
         </div>

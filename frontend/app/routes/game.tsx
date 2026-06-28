@@ -40,6 +40,7 @@ export default function Game() {
   const totalSpaces = 17
   const { socket } = useSocket()
 
+  // Appends a notification to the list and removes it automatically after 3.5 seconds.
   function addNotification(notif: { actorName: string; action: string; color?: string; value?: number; betType?: string }) {
     const id = notifIdRef.current++
     setMoveNotifications(prev => [...prev.slice(-3), { ...notif, id }])
@@ -47,6 +48,7 @@ export default function Game() {
   }
 
   useEffect(() => {
+    // Loads the username from Firestore for the currently signed in user.
     async function fetchUsername() {
       if (!user) return
       const userDoc = await getDoc(doc(db, "users", user.uid))
@@ -60,6 +62,7 @@ export default function Game() {
   useEffect(() => {
     if (!socket || !username) return
 
+    // Syncs board, dice pool, and turn state when a full game state update arrives from the server
     const handleUpdateGameState = ({ board, availableDice, currentTurnSocketId: turnId }: any) => {
       if (board) setBoard(board)
       if (availableDice) setAvailableDice(availableDice)
@@ -67,6 +70,7 @@ export default function Game() {
       setIsMyTurn(turnId === socket.id)
     }
 
+    // Triggers the roll animation, updates the board after a delay, and shows round end results if the leg finished
     const handleDiceRolled = ({ color, value, board, availableDice, roundOver, roundResults, moveInfo }: any) => {
       if (moveInfo && moveInfo.actorId !== socket.id) {
         addNotification({ actorName: moveInfo.actorName, action: "rolled", color, value })
@@ -86,6 +90,7 @@ export default function Game() {
       }, 1000)
     }
 
+    // Updates whose turn it is and briefly shows the turn indicator overlay for the local player
     const handleTurnUpdate = ({ currentTurnSocketId: turnId }: any) => {
       setCurrentTurnSocketId(turnId)
       if (turnId === socket.id) {
@@ -97,14 +102,17 @@ export default function Game() {
       }
     }
 
+    // Displays an alert when the server rejects a roll or bet action.
     const handleRollError = ({ message }: { message: string }) => {
       alert(message)
     }
 
+    // Refreshes the coin totals for all players in the scoreboard.
     const handleCoinsUpdate = ({ playerCoins }: { playerCoins: Record<string, { username: string; coins: number }> }) => {
       setPlayerCoins(playerCoins)
     }
 
+    // Updates the betting card display and shows a notification when another player places a bet
     const handleBettingCardsUpdate = ({ bettingCards, playerBets, moveInfo }: any) => {
       setBettingCards(bettingCards)
       setPlayerBets(playerBets)
@@ -113,10 +121,12 @@ export default function Game() {
       }
     }
 
+    // Stores the final game results so the game over overlay can render.
     const handleGameOver = ({ winningCamel, playerStandings }: { winningCamel: string; playerStandings: Array<{ socketId: string; username: string; coins: number }> }) => {
       setGameOverData({ winningCamel, playerStandings })
     }
 
+    // Updates the overall bets display and shows a notification when another player makes a permanent bet.
     const handleOverallBetsUpdate = ({ overallBets, moveInfo }: any) => {
       setOverallBets(overallBets)
       if (moveInfo && moveInfo.actorId !== socket.id) {
@@ -124,6 +134,7 @@ export default function Game() {
       }
     }
 
+    // Adds a player to the disconnected list and starts showing their reconnection countdown.
     const handlePlayerDisconnected = ({ uid, username, timeRemaining }: any) => {
       console.log(`Player ${username} disconnected, ${timeRemaining}s to reconnect`)
       setDisconnectedPlayers(prev => ({
@@ -132,6 +143,7 @@ export default function Game() {
       }))
     }
 
+    // Updates the remaining reconnection time for a disconnected player.
     const handleDisconnectionUpdate = ({ uid, timeRemaining }: any) => {
       setDisconnectedPlayers(prev => {
         if (!prev[uid]) return prev
@@ -142,6 +154,7 @@ export default function Game() {
       })
     }
 
+    // Removes a player from the disconnected list when they successfully rejoin
     const handlePlayerReconnected = ({ uid, username }: any) => {
       console.log(`Player ${username} reconnected`)
       setDisconnectedPlayers(prev => {
@@ -152,6 +165,7 @@ export default function Game() {
       addNotification({ actorName: username, action: "reconnected" })
     }
 
+    // Removes a player from the disconnected list when the server drops them from the game
     const handlePlayerRemoved = ({ uid, username, reason }: any) => {
       console.log(`Player ${username} removed: ${reason}`)
       setDisconnectedPlayers(prev => {
@@ -162,6 +176,7 @@ export default function Game() {
       addNotification({ actorName: username, action: "removed" })
     }
 
+    // Shows the game ended overlay and navigates back to home after 5 seconds.
     const handleGameEnded = ({ reason, message }: any) => {
       console.log(`Game ended: ${reason} - ${message}`)
       setGameEndedData({ reason, message })
@@ -170,6 +185,7 @@ export default function Game() {
       }, 5000)
     }
 
+    // Emits the join event and kicks off bot mode on first connect if applicable.
     const joinCurrentRoom = () => {
       socket.emit("joinRoom", { roomId, username })
       if (isBotMode && !botGameStarted.current) {
@@ -216,6 +232,7 @@ export default function Game() {
   }, [socket, roomId, username, navigate])
 
 
+  // Emits the roll dice event and shows the coin gain animation briefly.
   function handleRollDice() {
     socket?.emit("rollDice", { roomId })
     setShowBettingCards(false)
@@ -223,11 +240,13 @@ export default function Game() {
     setTimeout(() => setShowCoinAnimation(false), 1500)
   }
 
+  // Emits the take betting card event for the chosen color and closes the card picker
   function handleTakeBettingCard(color: string) {
     socket?.emit("takeBettingCard", { roomId, color })
     setShowBettingCards(false)
   }
 
+  // Emits the overall bet event with the chosen type and color, then closes the overall bet panel
   function handleTakeOverallBet(type: "winner" | "loser", color: string) {
     socket?.emit("overallBet", { roomId, type, color })
     setShowOverallBets(false)
@@ -303,7 +322,7 @@ export default function Game() {
 
             {/* Player Coins */}
             <div className="papyrus-card" style={{
-              background: "linear-gradient(135deg, var(--gold) 0%, var(--gold-dark) 100%)",
+              background: "var(--gold-dark)",
               border: "4px solid var(--gold-darker)",
               minWidth: "300px"
             }}>
@@ -324,7 +343,7 @@ export default function Game() {
                     key={socketId}
                     style={{
                       background: socket?.id === socketId
-                        ? "linear-gradient(135deg, var(--turquoise) 0%, var(--turquoise-dark) 100%)"
+                        ? "var(--turquoise-dark)"
                         : "rgba(255, 255, 255, 0.6)",
                       padding: "10px 16px",
                       borderRadius: "8px",
@@ -347,7 +366,7 @@ export default function Game() {
                       color: socket?.id === socketId ? "white" : "var(--gold-darker)",
                       fontFamily: "'Cinzel', serif"
                     }}>
-                      {data.coins} 🪙
+                      {data.coins} <img src="/coin.png" alt="coin" style={{ width: "16px", height: "16px", objectFit: "contain", verticalAlign: "middle" }} />
                     </span>
                   </div>
                 ))}
@@ -367,7 +386,7 @@ export default function Game() {
               zIndex: 3500
             }}>
               <div style={{
-                background: "linear-gradient(135deg, var(--terracotta) 0%, var(--terracotta-dark) 100%)",
+                background: "var(--terracotta-dark)",
                 border: "6px solid var(--terracotta-dark)",
                 borderRadius: "24px",
                 padding: "48px 64px",
@@ -375,7 +394,7 @@ export default function Game() {
                 boxShadow: "0 16px 48px rgba(0,0,0,0.6)",
                 minWidth: "400px"
               }}>
-                <div style={{ fontSize: "56px", marginBottom: "16px" }}>⚠️</div>
+                <img src="/warning.png" alt="warning" style={{ width: "56px", height: "56px", objectFit: "contain", marginBottom: "16px" }} />
                 <h2 style={{
                   fontFamily: "'Cinzel', serif",
                   fontSize: "36px",
@@ -409,7 +428,7 @@ export default function Game() {
               position: "fixed",
               top: "20px",
               right: "20px",
-              background: "linear-gradient(135deg, rgba(204, 85, 0, 0.95) 0%, rgba(160, 60, 0, 0.95) 100%)",
+              background: "rgba(204, 85, 0, 0.95)",
               border: "4px solid var(--terracotta-dark)",
               borderRadius: "16px",
               padding: "20px 24px",
@@ -426,7 +445,7 @@ export default function Game() {
                 textTransform: "uppercase",
                 letterSpacing: "1px"
               }}>
-                ⚠️ Players Disconnected
+                Players Disconnected
               </h3>
               {Object.entries(disconnectedPlayers).map(([uid, data]) => (
                 <div
@@ -455,7 +474,6 @@ export default function Game() {
                     alignItems: "center",
                     gap: "8px"
                   }}>
-                    <span>⏱️</span>
                     <span>Reconnecting: {data.timeRemaining}s</span>
                   </div>
                   {data.timeRemaining <= 10 && (
@@ -497,7 +515,7 @@ export default function Game() {
               zIndex: 3000
             }}>
               <div style={{
-                background: "linear-gradient(135deg, var(--gold) 0%, var(--gold-dark) 100%)",
+                background: "var(--gold-dark)",
                 border: "6px solid var(--gold-darker)",
                 borderRadius: "24px",
                 padding: "48px 64px",
@@ -505,7 +523,7 @@ export default function Game() {
                 boxShadow: "0 16px 48px rgba(0,0,0,0.6)",
                 minWidth: "400px"
               }}>
-                <div style={{ fontSize: "56px", marginBottom: "8px" }}>🏆</div>
+                <img src="/trophy.png" alt="trophy" style={{ width: "56px", height: "56px", objectFit: "contain", marginBottom: "8px" }} />
                 <h2 style={{
                   fontFamily: "'Cinzel', serif",
                   fontSize: "36px",
@@ -524,17 +542,17 @@ export default function Game() {
                 </div>
 
                 <div style={{
-                  background: "linear-gradient(135deg, var(--turquoise) 0%, var(--turquoise-dark) 100%)",
+                  background: "var(--turquoise-dark)",
                   borderRadius: "12px",
                   padding: "16px 24px",
                   marginBottom: "20px",
                   border: "3px solid var(--turquoise-dark)"
                 }}>
                   <div style={{ fontSize: "24px", fontWeight: "bold", color: "white", fontFamily: "'Cinzel', serif" }}>
-                    🥇 {gameOverData.playerStandings[0]?.username}
+                    1st: {gameOverData.playerStandings[0]?.username}
                   </div>
                   <div style={{ fontSize: "20px", color: "white" }}>
-                    {gameOverData.playerStandings[0]?.coins} 🪙
+                    {gameOverData.playerStandings[0]?.coins} <img src="/coin.png" alt="coin" style={{ width: "18px", height: "18px", objectFit: "contain", verticalAlign: "middle" }} />
                   </div>
                 </div>
 
@@ -550,10 +568,10 @@ export default function Game() {
                       border: player.socketId === socket?.id ? "3px solid var(--turquoise-dark)" : "2px solid var(--gold-darker)"
                     }}>
                       <span style={{ fontFamily: "'Cinzel', serif", fontWeight: "bold", fontSize: "14px" }}>
-                        {["🥈", "🥉", "4️⃣", "5️⃣"][index]} {player.username}{player.socketId === socket?.id ? " (You)" : ""}
+                        {["2nd", "3rd", "4th", "5th"][index]}: {player.username}{player.socketId === socket?.id ? " (You)" : ""}
                       </span>
                       <span style={{ fontWeight: "bold", fontSize: "16px" }}>
-                        {player.coins} 🪙
+                        {player.coins} <img src="/coin.png" alt="coin" style={{ width: "16px", height: "16px", objectFit: "contain", verticalAlign: "middle" }} />
                       </span>
                     </div>
                   ))}
@@ -577,7 +595,7 @@ export default function Game() {
               zIndex: 2000,
               pointerEvents: "none"
             }}>
-              +1 🪙
+              +1 <img src="/coin.png" alt="coin" style={{ width: "28px", height: "28px", objectFit: "contain", verticalAlign: "middle" }} />
             </div>
           )}
 
@@ -593,7 +611,7 @@ export default function Game() {
               zIndex: 1500
             }}>
               <div style={{
-                background: "linear-gradient(135deg, var(--gold) 0%, var(--gold-dark) 100%)",
+                background: "var(--gold-dark)",
                 border: "6px solid var(--gold-darker)",
                 borderRadius: "20px",
                 padding: "40px 60px",
@@ -601,7 +619,7 @@ export default function Game() {
                 boxShadow: "0 12px 40px rgba(0,0,0,0.5)",
                 minWidth: "360px"
               }}>
-                <div style={{ fontSize: "48px", marginBottom: "8px" }}>🏆</div>
+                <img src="/trophy.png" alt="trophy" style={{ width: "48px", height: "48px", objectFit: "contain", marginBottom: "8px" }} />
                 <h2 style={{
                   fontFamily: "'Cinzel', serif",
                   fontSize: "28px",
@@ -625,7 +643,7 @@ export default function Game() {
                         {playerCoins[socketId]?.username ?? socketId}{socketId === socket?.id ? " (You)" : ""}
                       </span>
                       <span style={{ fontWeight: "bold", fontSize: "16px", color: result.coinsWon >= 0 ? "green" : "red" }}>
-                        {result.coinsWon >= 0 ? `+${result.coinsWon}` : result.coinsWon} 🪙
+                        {result.coinsWon >= 0 ? `+${result.coinsWon}` : result.coinsWon} <img src="/coin.png" alt="coin" style={{ width: "16px", height: "16px", objectFit: "contain", verticalAlign: "middle" }} />
                       </span>
                     </div>
                   ))}
@@ -644,7 +662,7 @@ export default function Game() {
               top: "50%",
               left: "50%",
               transform: "translate(-50%, -50%)",
-              background: "linear-gradient(135deg, var(--gold) 0%, var(--gold-dark) 100%)",
+              background: "var(--gold-dark)",
               color: "var(--hieroglyph-dark)",
               padding: "40px 80px",
               borderRadius: "20px",
@@ -665,10 +683,10 @@ export default function Game() {
             padding: "16px 32px",
             margin: "0 0 20px 0",
             background: isMyTurn
-              ? "linear-gradient(135deg, var(--turquoise) 0%, var(--turquoise-dark) 100%)"
+              ? "var(--turquoise-dark)"
               : currentTurnSocketId?.startsWith("bot_")
-                ? "linear-gradient(135deg, #6a0dad 0%, #4a0080 100%)"
-                : "linear-gradient(135deg, var(--terracotta) 0%, var(--terracotta-dark) 100%)",
+                ? "#6a0dad"
+                : "var(--terracotta-dark)",
             color: "white",
             borderRadius: "12px",
             border: isMyTurn
@@ -696,7 +714,7 @@ export default function Game() {
             width: "700px",
             height: "700px",
             margin: "40px auto",
-            background: "radial-gradient(circle, rgba(255, 215, 0, 0.1) 0%, transparent 70%)",
+            background: "rgba(255, 215, 0, 0.05)",
             borderRadius: "50%"
           }}>
             {/* Center Pyramid */}
@@ -746,8 +764,8 @@ export default function Game() {
                     width: "70px",
                     height: "70px",
                     background: index === 0
-                      ? "linear-gradient(135deg, var(--turquoise) 0%, var(--turquoise-dark) 100%)"
-                      : "linear-gradient(135deg, var(--sand) 0%, var(--sand-dark) 100%)",
+                      ? "var(--turquoise-dark)"
+                      : "var(--sand-dark)",
                     border: `4px solid ${index === 0 ? "var(--turquoise-dark)" : "var(--gold-dark)"}`,
                     borderRadius: "12px",
                     display: "flex",
@@ -800,12 +818,14 @@ export default function Game() {
                             backgroundColor: camelColor,
                             padding: index === 0 ? "2px 4px" : "2px",
                             borderRadius: "6px",
-                            fontSize: index === 0 ? "14px" : "18px",
                             border: "2px solid #333",
-                            boxShadow: "0 2px 4px rgba(0, 0, 0, 0.3)"
+                            boxShadow: "0 2px 4px rgba(0, 0, 0, 0.3)",
+                            display: "inline-flex",
+                            alignItems: "center",
+                            justifyContent: "center"
                           }}
                         >
-                          🐫
+                          <img src="/cartoon-camel.png" alt="" style={{ width: index === 0 ? "14px" : "18px", height: index === 0 ? "14px" : "18px", objectFit: "contain" }} />
                         </span>
                       ))}
                     </div>
@@ -819,7 +839,7 @@ export default function Game() {
           <div className="papyrus-card" style={{ maxWidth: "900px", margin: "0 auto" }}>
             {/* Dice Pool */}
             <div style={{
-              background: "linear-gradient(135deg, rgba(139, 69, 19, 0.1) 0%, rgba(160, 82, 45, 0.1) 100%)",
+              background: "rgba(139, 69, 19, 0.1)",
               padding: "24px",
               borderRadius: "12px",
               border: "3px solid var(--desert)",
@@ -832,7 +852,7 @@ export default function Game() {
                 marginBottom: "16px",
                 textAlign: "center"
               }}>
-                🎲 Dice Pool ({availableDice.length} remaining)
+                Dice Pool ({availableDice.length} remaining)
               </h3>
 
               <div style={{
@@ -854,12 +874,11 @@ export default function Game() {
                       display: "flex",
                       alignItems: "center",
                       justifyContent: "center",
-                      fontSize: "32px",
                       boxShadow: "0 4px 8px rgba(0, 0, 0, 0.3)",
                       filter: "brightness(1.1)"
                     }}
                   >
-                    🐫
+                    <img src="/cartoon-camel.png" alt="" style={{ width: "32px", height: "32px", objectFit: "contain" }} />
                   </div>
                 ))}
               </div>
@@ -874,7 +893,7 @@ export default function Game() {
                   marginBottom: "16px"
                 }}>
                   <strong style={{ fontFamily: "'Cinzel', serif", fontSize: "16px" }}>
-                    Last Roll: 🐫 {lastRoll.color.toUpperCase()} rolled a {lastRoll.value}!
+                    Last Roll: <img src="/cartoon-camel.png" alt="" style={{ width: "18px", height: "18px", objectFit: "contain", verticalAlign: "middle" }} /> {lastRoll.color.toUpperCase()} rolled a {lastRoll.value}!
                   </strong>
                 </div>
               )}
@@ -903,7 +922,7 @@ export default function Game() {
                   onClick={() => { setShowOverallBets(!showOverallBets); setShowBettingCards(false) }}
                   disabled={!isMyTurn}
                   className="egyptian-button"
-                  style={{ fontSize: "18px", padding: "16px 32px", background: "linear-gradient(135deg, var(--terracotta) 0%, var(--terracotta-dark) 100%)", borderColor: "var(--terracotta-dark)" }}
+                  style={{ fontSize: "18px", padding: "16px 32px", background: "var(--terracotta-dark)", borderColor: "var(--terracotta-dark)" }}
                 >
                   {showOverallBets ? "Hide Overall" : "Overall Bet"}
                 </button>
@@ -931,7 +950,7 @@ export default function Game() {
                 <div style={{ display: "flex", gap: "16px", flexWrap: "wrap", justifyContent: "center" }}>
                   {Object.entries(bettingCards).map(([color, values]) => (
                     <div key={color} style={{
-                      background: "linear-gradient(135deg, var(--papyrus) 0%, var(--sand-light) 100%)",
+                      background: "var(--papyrus)",
                       padding: "16px",
                       borderRadius: "12px",
                       border: "3px solid var(--gold-dark)",
@@ -971,9 +990,9 @@ export default function Game() {
                           onMouseEnter={(e) => e.currentTarget.style.transform = "scale(1.05)"}
                           onMouseLeave={(e) => e.currentTarget.style.transform = "scale(1)"}
                         >
-                          <div style={{ fontSize: "24px" }}>🐫</div>
+                          <img src="/cartoon-camel.png" alt="" style={{ width: "28px", height: "28px", objectFit: "contain" }} />
                           <div style={{ fontSize: "28px", fontWeight: "bold" }}>{values[0]}</div>
-                          <div style={{ fontSize: "14px" }}>🪙</div>
+                          <img src="/coin.png" alt="coin" style={{ width: "18px", height: "18px", objectFit: "contain" }} />
                         </button>
                       ) : (
                         <div style={{
@@ -1054,7 +1073,7 @@ export default function Game() {
                             onMouseEnter={(e) => e.currentTarget.style.transform = "scale(1.08)"}
                             onMouseLeave={(e) => e.currentTarget.style.transform = "scale(1)"}
                           >
-                            <span style={{ fontSize: "22px" }}>🐫</span>
+                            <img src="/cartoon-camel.png" alt="" style={{ width: "22px", height: "22px", objectFit: "contain" }} />
                             <span style={{ fontSize: "11px", fontWeight: "bold", color: "white", textShadow: "1px 1px 2px black", textTransform: "uppercase" }}>{color}</span>
                             {totalBets > 0 && (
                               <span style={{ fontSize: "11px", background: "rgba(0,0,0,0.5)", color: "white", borderRadius: "4px", padding: "1px 5px" }}>
@@ -1063,7 +1082,7 @@ export default function Game() {
                             )}
                             {myBets > 0 && (
                               <span style={{ fontSize: "11px", background: "var(--gold)", color: "var(--hieroglyph-dark)", borderRadius: "4px", padding: "1px 5px", fontWeight: "bold" }}>
-                                ✓ You
+                                You
                               </span>
                             )}
                           </button>
@@ -1097,7 +1116,7 @@ export default function Game() {
                     <div
                       key={index}
                       style={{
-                        background: "linear-gradient(135deg, var(--papyrus) 0%, var(--sand-light) 100%)",
+                        background: "var(--papyrus)",
                         padding: "12px 20px",
                         borderRadius: "8px",
                         border: "3px solid var(--gold)",
@@ -1109,7 +1128,7 @@ export default function Game() {
                         fontFamily: "'Cinzel', serif"
                       }}
                     >
-                      <span style={{ backgroundColor: bet.color, padding: "2px 8px", borderRadius: "4px", color: "white", textShadow: "1px 1px 2px black" }}>{bet.color.toUpperCase()}</span>: {bet.value} 🪙
+                      <span style={{ backgroundColor: bet.color, padding: "2px 8px", borderRadius: "4px", color: "white", textShadow: "1px 1px 2px black" }}>{bet.color.toUpperCase()}</span>: {bet.value} <img src="/coin.png" alt="coin" style={{ width: "14px", height: "14px", objectFit: "contain", verticalAlign: "middle" }} />
                     </div>
                   ))}
                 </div>
@@ -1136,7 +1155,7 @@ export default function Game() {
                 <div style={{ display: "flex", gap: "12px", justifyContent: "center", flexWrap: "wrap" }}>
                   {overallBets.winner.filter(b => b.socketId === socket?.id).map((bet, i) => (
                     <div key={`w-${i}`} style={{
-                      background: "linear-gradient(135deg, var(--papyrus) 0%, var(--sand-light) 100%)",
+                      background: "var(--papyrus)",
                       padding: "8px 16px",
                       borderRadius: "8px",
                       border: "3px solid var(--gold)",
@@ -1144,12 +1163,12 @@ export default function Game() {
                       fontSize: "14px",
                       fontFamily: "'Cinzel', serif"
                     }}>
-                      🥇 <span style={{ backgroundColor: bet.color, padding: "2px 8px", borderRadius: "4px", color: "white", textShadow: "1px 1px 2px black" }}>{bet.color.toUpperCase()}</span>
+                      Winner: <span style={{ backgroundColor: bet.color, padding: "2px 8px", borderRadius: "4px", color: "white", textShadow: "1px 1px 2px black" }}>{bet.color.toUpperCase()}</span>
                     </div>
                   ))}
                   {overallBets.loser.filter(b => b.socketId === socket?.id).map((bet, i) => (
                     <div key={`l-${i}`} style={{
-                      background: "linear-gradient(135deg, var(--papyrus) 0%, var(--sand-light) 100%)",
+                      background: "var(--papyrus)",
                       padding: "8px 16px",
                       borderRadius: "8px",
                       border: "3px solid var(--terracotta)",
@@ -1157,7 +1176,7 @@ export default function Game() {
                       fontSize: "14px",
                       fontFamily: "'Cinzel', serif"
                     }}>
-                      💀 <span style={{ backgroundColor: bet.color, padding: "2px 8px", borderRadius: "4px", color: "white", textShadow: "1px 1px 2px black" }}>{bet.color.toUpperCase()}</span>
+                      Loser: <span style={{ backgroundColor: bet.color, padding: "2px 8px", borderRadius: "4px", color: "white", textShadow: "1px 1px 2px black" }}>{bet.color.toUpperCase()}</span>
                     </div>
                   ))}
                 </div>
@@ -1183,7 +1202,7 @@ export default function Game() {
             <div
               key={notif.id}
               style={{
-                background: "linear-gradient(135deg, var(--papyrus) 0%, var(--sand-light) 100%)",
+                background: "var(--papyrus)",
                 border: "3px solid var(--gold-dark)",
                 borderRadius: "12px",
                 padding: "12px 14px",
@@ -1198,8 +1217,11 @@ export default function Game() {
                     borderRadius: "6px",
                     padding: "2px 6px",
                     border: "2px solid rgba(0,0,0,0.25)",
-                    fontSize: "16px"
-                  }}>🐫</span>
+                    display: "inline-flex",
+                    alignItems: "center"
+                  }}>
+                    <img src="/cartoon-camel.png" alt="" style={{ width: "16px", height: "16px", objectFit: "contain" }} />
+                  </span>
                 )}
                 <span style={{
                   fontFamily: "'Cinzel', serif",
@@ -1211,7 +1233,7 @@ export default function Game() {
                 </span>
               </div>
               <div style={{ fontSize: "12px", color: "var(--hieroglyph)", fontStyle: "italic" }}>
-                {notif.action === "rolled" && `rolled the ${notif.color} camel — moved ${notif.value}`}
+                {notif.action === "rolled" && `rolled the ${notif.color} camel, moved ${notif.value}`}
                 {notif.action === "bet" && `placed a bet on ${notif.color}`}
                 {notif.action === "overallBet" && `overall ${notif.betType} bet on ${notif.color}`}
                 {notif.action === "reconnected" && `reconnected to the game`}

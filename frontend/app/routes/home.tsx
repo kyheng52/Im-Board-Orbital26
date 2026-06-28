@@ -13,6 +13,7 @@ export default function Home() {
   const navigate = useNavigate()
 
   useEffect(() => {
+    // Loads the username from Firestore for the currently signed in user.
     async function fetchUsername() {
       if (!user) return
       const userDoc = await getDoc(doc(db, "users", user.uid))
@@ -23,6 +24,7 @@ export default function Home() {
     fetchUsername()
   }, [user])
 
+  // Generates a random room code and navigates to the lobby for a multiplayer game
   function roomCreate() {
     if (!username) {
       setError("Username not loaded yet, please wait")
@@ -33,6 +35,7 @@ export default function Home() {
     navigate(`/lobby/${newRoomId}?username=${username}`)
   }
 
+  // Generates a random room code and navigates directly to the game page in solo bot mode
   function roomCreateWithBots() {
     if (!username) {
       setError("Username not loaded yet, please wait")
@@ -43,6 +46,7 @@ export default function Home() {
     navigate(`/game/${newRoomId}?mode=bots`)
   }
 
+  // Navigates to the lobby using the room code the user typed in.
   function roomJoin() {
     if (!username) {
       setError("Username not loaded yet, please wait")
@@ -100,12 +104,12 @@ export default function Home() {
               textShadow: "3px 3px 6px rgba(0, 0, 0, 0.3), 0 0 30px rgba(255, 215, 0, 0.4)",
               letterSpacing: "4px"
             }}>
-              🐪 CAMEL UP 🐪
+              CAMEL UP
             </h1>
 
             <div style={{
               display: "inline-block",
-              background: "linear-gradient(135deg, var(--gold) 0%, var(--gold-dark) 100%)",
+              background: "var(--gold-dark)",
               padding: "16px 40px",
               borderRadius: "12px",
               border: "4px solid var(--gold-darker)",
@@ -124,20 +128,12 @@ export default function Home() {
               </p>
             </div>
 
-            <p style={{
-              fontSize: "18px",
-              color: "var(--hieroglyph)",
-              fontStyle: "italic",
-              marginTop: "12px"
-            }}>
-              🏜️ May your camels race swiftly across the sands 🏜️
-            </p>
           </div>
 
           <div style={{ display: "flex", flexDirection: "column", gap: "28px" }}>
             {/* Create Room Section */}
             <div style={{
-              background: "linear-gradient(135deg, rgba(255, 215, 0, 0.15) 0%, rgba(255, 215, 0, 0.05) 100%)",
+              background: "rgba(255, 215, 0, 0.1)",
               padding: "32px",
               borderRadius: "16px",
               border: "4px solid var(--gold)",
@@ -153,9 +149,7 @@ export default function Home() {
                 fontSize: "80px",
                 opacity: 0.1,
                 transform: "rotate(15deg) translate(20%, -20%)"
-              }}>
-                🏛️
-              </div>
+              }} />
 
               <div style={{ position: "relative", zIndex: 1 }}>
                 <h2 style={{
@@ -166,18 +160,8 @@ export default function Home() {
                   fontFamily: "'Cinzel', serif",
                   textShadow: "2px 2px 4px rgba(0, 0, 0, 0.2)"
                 }}>
-                  🎪 Start a New Race
+                  Start a New Race
                 </h2>
-                <p style={{
-                  textAlign: "center",
-                  color: "var(--hieroglyph)",
-                  marginBottom: "24px",
-                  fontSize: "16px",
-                  lineHeight: "1.6"
-                }}>
-                  Create your own racing grounds and invite fellow travelers<br/>
-                  to compete for glory and fortune
-                </p>
                 <button
                   onClick={roomCreate}
                   className="egyptian-button"
@@ -188,7 +172,7 @@ export default function Home() {
                     padding: "18px"
                   }}
                 >
-                  ✨ Create Race Room ✨
+                  Create Race Room
                 </button>
                 <button
                   onClick={roomCreateWithBots}
@@ -201,7 +185,7 @@ export default function Home() {
                     marginTop: "12px"
                   }}
                 >
-                  🤖 Play vs Bots (Solo) 🤖
+                  Play vs Bots (Solo)
                 </button>
               </div>
             </div>
@@ -212,7 +196,7 @@ export default function Home() {
               alignItems: "center",
               gap: "16px"
             }}>
-              <div style={{ flex: 1, height: "3px", background: "linear-gradient(90deg, transparent, var(--gold-dark), transparent)" }}></div>
+              <div style={{ flex: 1, height: "3px", background: "var(--gold-dark)" }}></div>
               <span style={{
                 fontSize: "24px",
                 color: "var(--gold-darker)",
@@ -221,12 +205,12 @@ export default function Home() {
               }}>
                 OR
               </span>
-              <div style={{ flex: 1, height: "3px", background: "linear-gradient(90deg, transparent, var(--gold-dark), transparent)" }}></div>
+              <div style={{ flex: 1, height: "3px", background: "var(--gold-dark)" }}></div>
             </div>
 
             {/* Join Room Section */}
             <div style={{
-              background: "linear-gradient(135deg, rgba(64, 224, 208, 0.15) 0%, rgba(64, 224, 208, 0.05) 100%)",
+              background: "rgba(64, 224, 208, 0.1)",
               padding: "32px",
               borderRadius: "16px",
               border: "4px solid var(--turquoise)",
@@ -234,18 +218,6 @@ export default function Home() {
               position: "relative",
               overflow: "hidden"
             }}>
-              {/* Decorative corner */}
-              <div style={{
-                position: "absolute",
-                top: 0,
-                left: 0,
-                fontSize: "80px",
-                opacity: 0.1,
-                transform: "rotate(-15deg) translate(-20%, -20%)"
-              }}>
-                🐫
-              </div>
-
               <div style={{ position: "relative", zIndex: 1 }}>
                 <h2 style={{
                   fontSize: "28px",
@@ -255,18 +227,8 @@ export default function Home() {
                   fontFamily: "'Cinzel', serif",
                   textShadow: "2px 2px 4px rgba(0, 0, 0, 0.2)"
                 }}>
-                  🔑 Join an Existing Race
+                  Join an Existing Race
                 </h2>
-                <p style={{
-                  textAlign: "center",
-                  color: "var(--hieroglyph)",
-                  marginBottom: "24px",
-                  fontSize: "16px",
-                  lineHeight: "1.6"
-                }}>
-                  Have a room code? Enter the sacred symbols<br/>
-                  to join the caravan of champions
-                </p>
                 <div style={{ display: "flex", flexDirection: "column", gap: "16px" }}>
                   <input
                     placeholder="Enter Room Code"
@@ -274,7 +236,7 @@ export default function Home() {
                     onChange={(e) => setRoomCode(e.target.value.toUpperCase())}
                     className="egyptian-input"
                     disabled={!username}
-                    onKeyPress={(e) => e.key === 'Enter' && roomJoin()}
+                    onKeyDown={(e) => e.key === 'Enter' && roomJoin()}
                     style={{
                       textAlign: "center",
                       fontSize: "24px",
@@ -295,7 +257,7 @@ export default function Home() {
                       padding: "18px"
                     }}
                   >
-                    🚪 Enter Race Room 🚪
+                    Enter Race Room
                   </button>
                 </div>
               </div>
@@ -303,34 +265,6 @@ export default function Home() {
 
             {error && <div className="error-message">{error}</div>}
 
-            {/* Footer Info */}
-            <div style={{
-              marginTop: "12px",
-              padding: "20px",
-              background: "rgba(255, 215, 0, 0.05)",
-              borderRadius: "12px",
-              border: "2px dashed var(--gold-dark)",
-              textAlign: "center"
-            }}>
-              <p style={{
-                fontSize: "15px",
-                color: "var(--hieroglyph)",
-                margin: "0 0 8px 0",
-                fontWeight: 600
-              }}>
-                🏆 Race Rules 🏆
-              </p>
-              <p style={{
-                fontSize: "14px",
-                color: "var(--hieroglyph)",
-                margin: 0,
-                lineHeight: "1.6",
-                fontStyle: "italic"
-              }}>
-                Roll dice to move camels • Place bets to earn coins<br/>
-                The camel that travels furthest wins the round!
-              </p>
-            </div>
           </div>
         </div>
       </div>

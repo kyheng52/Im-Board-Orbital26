@@ -5,16 +5,15 @@ import { auth } from "./firebase"
 
 interface AuthContextType {
   user: User | null
-  // true while Firebase is resolving the persisted session on first load;
+  // true while Firebase is resolving the persisted session on first load
   // consumers should show a loading state instead of flashing the login page.
   loading: boolean
 }
 
-// Default to loading:true so consumers don't briefly render the unauthenticated
-// state before Firebase resolves the persisted session.
+// Default to loading, true so consumers don't briefly render the unauthenticated state before Firebase resolves the persisted session.
 const AuthContext = createContext<AuthContextType>({ user: null, loading: true })
 
-// Wraps the app (or a subtree) and keeps auth state in sync with Firebase.
+// Wraps the app and keeps auth state in sync with Firebase.
 // Must be an ancestor of any component that calls useAuth().
 export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [user, setUser] = useState<User | null>(null)

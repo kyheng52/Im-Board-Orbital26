@@ -4,14 +4,12 @@ const COLORS = ["yellow", "green", "purple", "red", "blue"];
 const DICE_VALUES = [1, 1, 2, 2, 3, 3];
 const BOT_PREFIX = "bot_";
 
+// Sets up a fresh game state for a room, placing all camels at position 0 and dealing out betting cards.
 function initGame(roomId) {
     // Initialize board with 17 positions (0-16)
-    // board is an array where each index represents a position
-    // and each position has an array of camels (bottom to top)
+    // board is an array where each index represents a position and each position has an array of camels (bottom to top)
     const board = Array(17).fill(null).map(() => []);
 
-    // All camels start at position 0, but NOT stacked
-    // We'll handle position 0 specially - camels are separate there
     COLORS.forEach((color) => {
         board[0].push(color);
     });
@@ -28,18 +26,19 @@ function initGame(roomId) {
         rolledDice: [],
         players: [], // Array of player socketIds
         currentTurnIndex: 0, // Index into players array
-        playerCoins: {}, // Map of socketId -> coin count
-        playerNames: {}, // Map of socketId -> username
-        bettingCards, // Map of color -> array of available card values [5, 3, 2]
-        playerBets: {}, // Map of socketId -> array of {color, value} bets taken this round
+        playerCoins: {}, // coin count
+        playerNames: {}, // username
+        bettingCards, // array of available card values [5, 3, 2]
+        playerBets: {}, // array of {color, value} bets taken this round
         roundStartCoins: {}, // Snapshot of coins at the start of each round
         overallBets: { winner: [], loser: [] }, // Permanent bets on overall race winner/loser
-        playerUids: {}, // Map of socketId -> Firebase UID
-        uidToSocketId: {}, // Map of Firebase UID -> current socketId
-        disconnectedPlayers: {} // Map of uid -> {socketId (old), username, disconnectTime, timeoutId, intervalId}
+        playerUids: {}, // Firebase UID
+        uidToSocketId: {}, // current socketId
+        disconnectedPlayers: {} // {socketId (old), username, disconnectTime, timeoutId, intervalId}
     };
 }
 
+// Adds a new player to the game state and assigns them starting coins and a name
 function addPlayer(roomId, socketId, username, uid = null) {
     if (!gameStates[roomId]) return;
     if (!gameStates[roomId].players.includes(socketId)) {
@@ -54,6 +53,7 @@ function addPlayer(roomId, socketId, username, uid = null) {
     }
 }
 
+// Returns a map of socket IDs to username and coin totals for all players in a room
 function getPlayerCoins(roomId) {
     if (!gameStates[roomId]) return {};
     const coins = {};
@@ -66,6 +66,7 @@ function getPlayerCoins(roomId) {
     return coins;
 }
 
+// Removes a player from the players array by their socket ID.
 function removePlayer(roomId, socketId) {
     if (!gameStates[roomId]) return;
     const index = gameStates[roomId].players.indexOf(socketId);
@@ -74,11 +75,13 @@ function removePlayer(roomId, socketId) {
     }
 }
 
+// Returns the socket ID of the player whose turn it currently is.
 function getCurrentTurnSocketId(roomId) {
     if (!gameStates[roomId] || gameStates[roomId].players.length === 0) return null;
     return gameStates[roomId].players[gameStates[roomId].currentTurnIndex];
 }
 
+// Finds and returns the board position and stack index of a camel by color
 function findCamelPosition(board, color) {
     for (let pos = 0; pos < board.length; pos++) {
         const indexInStack = board[pos].indexOf(color);
@@ -89,6 +92,7 @@ function findCamelPosition(board, color) {
     return null;
 }
 
+// Rolls a random die, moves the corresponding camel, and checks for round or game end conditions
 function rollDice(roomId, socketId) {
     if (!gameStates[roomId]) return null;
 
@@ -119,7 +123,7 @@ function rollDice(roomId, socketId) {
         const { position: currentPos, stackIndex } = camelInfo;
         const newPos = Math.min(currentPos + diceValue, state.board.length - 1);
 
-        // Special handling: If at position 0, only move the selected camel (no stacking at start)
+        // If at position 0, only move the selected camel (no stacking at start)
         if (currentPos === 0) {
             // Remove only the selected camel from position 0
             const camelIndex = state.board[0].indexOf(selectedColor);
@@ -129,7 +133,7 @@ function rollDice(roomId, socketId) {
                 state.board[newPos].push(selectedColor);
             }
         } else {
-            // Normal stacking behavior: move selected camel and all above it
+            // move selected camel and all above it
             const camelsToMove = state.board[currentPos].splice(stackIndex);
             // Place them on top of the stack at new position
             state.board[newPos].push(...camelsToMove);
@@ -177,10 +181,12 @@ function rollDice(roomId, socketId) {
     };
 }
 
+// Returns the full game state object for a given room.
 function getGameState(roomId) {
     return gameStates[roomId] || null;
 }
 
+// Picks a random starting player and returns their socket ID.
 function startGame(roomId) {
     if (!gameStates[roomId]) return null;
 
@@ -195,10 +201,12 @@ function startGame(roomId) {
     };
 }
 
+// Deletes the entire game state for a room.
 function resetGame(roomId) {
     delete gameStates[roomId];
 }
 
+// Assigns the top betting card for a color to a player and advances the turn.
 function takeBettingCard(roomId, socketId, color) {
     if (!gameStates[roomId]) return null;
 
@@ -248,6 +256,7 @@ function takeBettingCard(roomId, socketId, color) {
     };
 }
 
+// Records a permanent overall winner or loser bet for a player and advances the turn.
 function takeOverallBet(roomId, socketId, type, color) {
     if (!gameStates[roomId]) return null;
     const state = gameStates[roomId];
@@ -271,11 +280,13 @@ function takeOverallBet(roomId, socketId, type, color) {
     };
 }
 
+// Returns the overall bets object containing winner and loser bet arrays for a room.
 function getOverallBets(roomId) {
     if (!gameStates[roomId]) return null;
     return gameStates[roomId].overallBets;
 }
 
+// Scores all overall winner and loser bets and returns the final player standings sorted by coins.
 function endGame(roomId) {
     if (!gameStates[roomId]) return null;
     const state = gameStates[roomId];
@@ -330,6 +341,7 @@ function endGame(roomId) {
     };
 }
 
+// Scores round bets for all players, resets the dice pool and betting cards, and returns per player results.
 function endRound(roomId) {
     if (!gameStates[roomId]) return null;
 
@@ -362,7 +374,7 @@ function endRound(roomId) {
             } else if (bet.color === secondPlace) {
                 betCoins += 1;           // 2nd place: earn 1
             } else {
-                betCoins -= 1;           // 3rd–5th place: lose 1
+                betCoins -= 1;           // 3rd-5th place: lose 1
             }
         }
 
@@ -392,16 +404,19 @@ function endRound(roomId) {
     return results;
 }
 
+// Returns the available betting cards for each camel color in a room.
 function getBettingCards(roomId) {
     if (!gameStates[roomId]) return null;
     return gameStates[roomId].bettingCards;
 }
 
+// Returns all betting cards currently held by players in a room.
 function getPlayerBets(roomId) {
     if (!gameStates[roomId]) return null;
     return gameStates[roomId].playerBets;
 }
 
+// Adds a bot player to the game state with a generated ID and starting coins.
 function addBot(roomId, botIndex, botName) {
     if (!gameStates[roomId]) return null;
     const botId = `${BOT_PREFIX}${botIndex}`;
@@ -414,11 +429,13 @@ function addBot(roomId, botIndex, botName) {
     return botId;
 }
 
+// Returns true if the player whose turn it is has a bot ID prefix.
 function isBotTurn(roomId) {
     const currentId = getCurrentTurnSocketId(roomId);
     return currentId !== null && currentId.startsWith(BOT_PREFIX);
 }
 
+// Transfers all game data from an old socket ID to a new one after a player reconnects.
 function migratePlayerSocketId(roomId, oldSocketId, newSocketId, uid) {
     if (!gameStates[roomId]) return false;
     const state = gameStates[roomId];
@@ -468,6 +485,7 @@ function migratePlayerSocketId(roomId, oldSocketId, newSocketId, uid) {
     return true;
 }
 
+// Records a player as disconnected and stores their socket ID, username, and disconnect timestamp.
 function markPlayerDisconnected(roomId, uid, socketId, username) {
     if (!gameStates[roomId]) return null;
     const state = gameStates[roomId];
@@ -483,16 +501,19 @@ function markPlayerDisconnected(roomId, uid, socketId, username) {
     return state.disconnectedPlayers[uid];
 }
 
+// Returns true if a player with the given UID is currently marked as disconnected
 function isPlayerDisconnected(roomId, uid) {
     if (!gameStates[roomId]) return false;
     return gameStates[roomId].disconnectedPlayers[uid] !== undefined;
 }
 
+// Returns the stored disconnect data for a player by their UID.
 function getDisconnectedPlayer(roomId, uid) {
     if (!gameStates[roomId]) return null;
     return gameStates[roomId].disconnectedPlayers[uid] || null;
 }
 
+// Cancels the reconnection countdown and removal timeout for a disconnected player
 function clearDisconnectionTimers(roomId, uid) {
     if (!gameStates[roomId] || !gameStates[roomId].disconnectedPlayers[uid]) return;
 
@@ -505,6 +526,7 @@ function clearDisconnectionTimers(roomId, uid) {
     }
 }
 
+// Removes a timed out disconnected player from all game data and adjusts the turn index as needed.
 function removeDisconnectedPlayer(roomId, uid) {
     if (!gameStates[roomId]) return null;
     const state = gameStates[roomId];
@@ -551,11 +573,13 @@ function removeDisconnectedPlayer(roomId, uid) {
     return { uid, username, oldSocketId, playerIndex };
 }
 
+// Returns the map of all currently disconnected players in a room.
 function getDisconnectedPlayers(roomId) {
     if (!gameStates[roomId]) return {};
     return gameStates[roomId].disconnectedPlayers;
 }
 
+// Returns true if the socket ID does not belong to a bot player.
 function isHumanPlayer(socketId) {
     return !socketId.startsWith(BOT_PREFIX);
 }

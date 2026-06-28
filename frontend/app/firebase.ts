@@ -14,13 +14,13 @@ const firebaseConfig = {
 // Single Firebase app instance shared across the module.
 const app = initializeApp(firebaseConfig)
 
-// auth — used for sign-in, sign-out, and listening to auth state changes.
+// auth used for sign-in, sign-out, and listening to auth state changes
 // inMemoryPersistence ensures each tab has its own isolated auth state.
 export const auth = getAuth(app)
 setPersistence(auth, inMemoryPersistence)
 
-// googleProvider — pre-configured OAuth provider passed to signInWithPopup/Redirect.
+// googleProvider pre-configured OAuth provider passed to signInWithPopup/Redirect.
 export const googleProvider = new GoogleAuthProvider()
 
-// db — Firestore client for reading and writing game/user data.
+// db Firestore client for reading and writing game/user data.
 export const db = getFirestore(app)

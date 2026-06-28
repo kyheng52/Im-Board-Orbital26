@@ -11,6 +11,7 @@ export default function SetupUsername() {
   const { user } = useAuth()
   const navigate = useNavigate()
 
+  // Validates the username, checks Firestore for uniqueness, saves the user record, and navigates home.
   async function handleSubmit() {
     if (!username.trim()) {
       setError("Username cannot be empty")
@@ -50,48 +51,21 @@ export default function SetupUsername() {
   }
 
   return (
-    <div className="auth-container">
+    <div className="auth-container setup-username-page">
       <div className="pyramid-decoration"></div>
 
       <div className="papyrus-card fade-in" style={{ maxWidth: "500px", width: "100%", zIndex: 1 }}>
-        <h1 className="egyptian-title">Inscribe Your Name</h1>
-
-        <p style={{
-          textAlign: "center",
-          color: "var(--hieroglyph)",
-          marginBottom: "32px",
-          fontSize: "18px",
-          fontStyle: "italic"
-        }}>
-          📜 Let your name be written in the scrolls of history 📜
-        </p>
+        <h1 className="egyptian-title">Choose a username</h1>
 
         <div style={{ display: "flex", flexDirection: "column", gap: "20px" }}>
-          <div style={{
-            background: "rgba(255, 215, 0, 0.1)",
-            padding: "16px",
-            borderRadius: "8px",
-            border: "2px solid var(--gold-dark)",
-            marginBottom: "8px"
-          }}>
-            <p style={{
-              fontSize: "14px",
-              color: "var(--hieroglyph)",
-              textAlign: "center",
-              margin: 0
-            }}>
-              ⚠️ Choose wisely - your name will echo through the desert!
-            </p>
-          </div>
-
           <input
             type="text"
-            placeholder="✨ Enter Your Username"
+            placeholder="Enter Your Username"
             value={username}
             onChange={e => setUsername(e.target.value)}
             className="egyptian-input"
             disabled={loading}
-            onKeyPress={(e) => e.key === 'Enter' && handleSubmit()}
+            onKeyDown={(e) => e.key === 'Enter' && handleSubmit()}
             autoFocus
           />
 
@@ -102,26 +76,8 @@ export default function SetupUsername() {
             className="egyptian-button"
             disabled={loading || !username.trim()}
           >
-            {loading ? "⏳ Inscribing..." : "✍️ Seal Your Identity"}
+            {loading ? "Confirming..." : "Confirm"}
           </button>
-
-          <div style={{
-            textAlign: "center",
-            marginTop: "12px",
-            padding: "12px",
-            background: "rgba(64, 224, 208, 0.1)",
-            borderRadius: "8px",
-            border: "2px dashed var(--turquoise)"
-          }}>
-            <p style={{
-              fontSize: "14px",
-              color: "var(--hieroglyph)",
-              margin: 0,
-              fontStyle: "italic"
-            }}>
-              💡 Tip: Choose a name that strikes fear into your opponents!
-            </p>
-          </div>
         </div>
       </div>
     </div>

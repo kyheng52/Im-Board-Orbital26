@@ -1,6 +1,7 @@
 const COLORS = ["yellow", "green", "purple", "red", "blue"];
 const DICE_VALUES = [1, 1, 2, 2, 3, 3];
 
+// Creates a deep copy of the game state so simulations do not alter the real state
 function cloneState(state) {
     return {
         board: state.board.map(tile => [...tile]),
@@ -24,6 +25,7 @@ function cloneState(state) {
     };
 }
 
+// Returns the board position and stack index of a camel matching the given color
 function findCamelPosition(board, color) {
     for (let pos = 0; pos < board.length; pos++) {
         const idx = board[pos].indexOf(color);
@@ -32,10 +34,12 @@ function findCamelPosition(board, color) {
     return null;
 }
 
+// Returns true if any camel has reached the final tile on the board.
 function isGameOver(board) {
     return board[board.length - 1].length > 0;
 }
 
+// Scores all round bets, resets the dice pool, and resets betting cards for the next leg.
 function applyEndRound(state) {
     const ranking = [];
     for (let pos = state.board.length - 1; pos >= 0; pos--) {
@@ -65,6 +69,7 @@ function applyEndRound(state) {
     COLORS.forEach(c => { state.bettingCards[c] = [5, 3, 2, 2]; });
 }
 
+// Picks a random die, moves the matching camel, rewards the roller with a coin, and advances the turn.
 function applyRollDice(state, playerId) {
     if (state.availableDice.length === 0) return;
 
@@ -107,7 +112,7 @@ function applyTakeBettingCard(state, playerId, color) {
     return true;
 }
 
-// Simulate the rest of the round randomly (all players just roll)
+// Simulates the rest of the round with random rolls and returns the coin change for the bot
 function simulateToRoundEnd(state, botId) {
     const sim = cloneState(state);
     const startCoins = sim.playerCoins[botId] || 0;
@@ -122,6 +127,7 @@ function simulateToRoundEnd(state, botId) {
     return (sim.playerCoins[botId] || 0) - startCoins;
 }
 
+// Returns a list of valid actions the current player can take this turn.
 function getAvailableActions(state) {
     const actions = [];
     if (state.availableDice.length > 0) {
@@ -135,6 +141,7 @@ function getAvailableActions(state) {
     return actions;
 }
 
+// Uses Monte Carlo sampling to find the action with the highest average coin gain for the bot
 function selectBestAction(state, botId, iterations = 600) {
     const actions = getAvailableActions(state);
     if (actions.length === 0) return { type: 'roll' };
