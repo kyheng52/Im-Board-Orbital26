@@ -21,8 +21,32 @@ function cloneState(state) {
         overallBets: {
             winner: state.overallBets.winner.map(b => ({ ...b })),
             loser: state.overallBets.loser.map(b => ({ ...b }))
-        }
+        },
+        spectatorTiles: Object.fromEntries(
+            Object.entries(state.spectatorTiles || {}).map(([pos, tile]) => [pos, { ...tile }])
+        )
     };
+}
+
+// Mirrors applySpectatorTileEffect in gameState.js: bumps the top camel of a stack that
+// landed exactly on a spectator tile one further space, paying the tile's owner a coin.
+function applySpectatorTileEffect(state, position, tile) {
+    const stack = state.board[position];
+    if (stack.length === 0) return;
+
+    const bumpedCamel = stack.pop();
+    state.playerCoins[tile.owner] = (state.playerCoins[tile.owner] || 0) + 1;
+
+    const lastIndex = state.board.length - 1;
+    const bumpedPos = tile.type === "oasis"
+        ? Math.min(position + 1, lastIndex)
+        : Math.max(position - 1, 0);
+
+    if (tile.type === "oasis") {
+        state.board[bumpedPos].push(bumpedCamel);
+    } else {
+        state.board[bumpedPos].unshift(bumpedCamel);
+    }
 }
 
 // Returns the board position and stack index of a camel matching the given color
@@ -67,6 +91,7 @@ function applyEndRound(state) {
     state.rolledDice = [];
     state.playerBets = {};
     COLORS.forEach(c => { state.bettingCards[c] = [5, 3, 2, 2]; });
+    state.spectatorTiles = {};
 }
 
 // Picks a random die, moves the matching camel, rewards the roller with a coin, and advances the turn.
@@ -90,6 +115,11 @@ function applyRollDice(state, playerId) {
         } else {
             const camelsToMove = state.board[currentPos].splice(stackIndex);
             state.board[newPos].push(...camelsToMove);
+        }
+
+        const tile = state.spectatorTiles && state.spectatorTiles[newPos];
+        if (tile && newPos !== currentPos) {
+            applySpectatorTileEffect(state, newPos, tile);
         }
     }
 
@@ -141,11 +171,25 @@ function getAvailableActions(state) {
     return actions;
 }
 
-// Uses Monte Carlo sampling to find the action with the highest average coin gain for the bot
-function selectBestAction(state, botId, iterations = 600) {
+// chance the bot just picks a random legal move instead of running the numbers,
+// this is basically the whole difference between easy/medium/hard bots
+const MISTAKE_CHANCE = {
+    easy: 0.5,
+    medium: 0.2,
+    hard: 0
+};
+
+// Uses Monte Carlo sampling to find the action with the highest average coin gain for the bot.
+// difficulty controls how often it ignores that and just does something random instead
+function selectBestAction(state, botId, difficulty = "hard", iterations = 600) {
     const actions = getAvailableActions(state);
     if (actions.length === 0) return { type: 'roll' };
     if (actions.length === 1) return actions[0];
+
+    const mistakeChance = MISTAKE_CHANCE[difficulty] ?? 0;
+    if (mistakeChance > 0 && Math.random() < mistakeChance) {
+        return actions[Math.floor(Math.random() * actions.length)];
+    }
 
     const scores = new Array(actions.length).fill(0);
     const counts = new Array(actions.length).fill(0);

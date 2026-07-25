@@ -32,6 +32,8 @@ function initGame(roomId) {
         playerBets: {}, // array of {color, value} bets taken this round
         roundStartCoins: {}, // Snapshot of coins at the start of each round
         overallBets: { winner: [], loser: [] }, // Permanent bets on overall race winner/loser
+        spectatorTiles: {}, // position -> { owner: socketId, type: "oasis" | "mirage" }, reset each leg
+        botDifficulty: "medium", // easy, medium or hard, only matters in bot games
         playerUids: {}, // Firebase UID
         uidToSocketId: {}, // current socketId
         disconnectedPlayers: {} // {socketId (old), username, disconnectTime, timeoutId, intervalId}
@@ -92,6 +94,36 @@ function findCamelPosition(board, color) {
     return null;
 }
 
+// Applies a spectator tile's effect to the camel that just landed exactly on it: pays the
+// tile's owner 1 coin and bumps only the top camel of the stack one further space forward
+// (oasis) or backward (mirage), stacking on top or underneath the camels already there.
+function applySpectatorTileEffect(state, position, tile) {
+    const stack = state.board[position];
+    if (stack.length === 0) return null;
+
+    const bumpedCamel = stack.pop();
+    state.playerCoins[tile.owner] = (state.playerCoins[tile.owner] || 0) + 1;
+
+    const lastIndex = state.board.length - 1;
+    const bumpedPos = tile.type === "oasis"
+        ? Math.min(position + 1, lastIndex)
+        : Math.max(position - 1, 0);
+
+    if (tile.type === "oasis") {
+        state.board[bumpedPos].push(bumpedCamel);
+    } else {
+        state.board[bumpedPos].unshift(bumpedCamel);
+    }
+
+    return {
+        camel: bumpedCamel,
+        fromPosition: position,
+        toPosition: bumpedPos,
+        tileType: tile.type,
+        ownerSocketId: tile.owner
+    };
+}
+
 // Rolls a random die, moves the corresponding camel, and checks for round or game end conditions
 function rollDice(roomId, socketId) {
     if (!gameStates[roomId]) return null;
@@ -118,6 +150,7 @@ function rollDice(roomId, socketId) {
 
     // Find the camel and its position
     const camelInfo = findCamelPosition(state.board, selectedColor);
+    let tileEffect = null;
 
     if (camelInfo) {
         const { position: currentPos, stackIndex } = camelInfo;
@@ -137,6 +170,13 @@ function rollDice(roomId, socketId) {
             const camelsToMove = state.board[currentPos].splice(stackIndex);
             // Place them on top of the stack at new position
             state.board[newPos].push(...camelsToMove);
+        }
+
+        // Spectator tile: if the stack landed exactly on a placed tile, bump the top camel
+        // one further space and pay the tile's owner a coin. Doesn't chain further.
+        const tile = state.spectatorTiles[newPos];
+        if (tile && newPos !== currentPos) {
+            tileEffect = applySpectatorTileEffect(state, newPos, tile);
         }
     }
 
@@ -177,8 +217,72 @@ function rollDice(roomId, socketId) {
         roundResults,
         gameOver,
         gameResults,
+        tileEffect,
+        spectatorTiles: state.spectatorTiles,
         actorId: socketId
     };
+}
+
+// Places (or relocates) a player's spectator tile on the board as their turn action.
+// A player may only have one tile on the board at a time; placing a new one first
+// removes their old one. Tiles cannot go on occupied spaces, the start/finish spaces,
+// or spaces adjacent to another tile already on the track.
+function placeSpectatorTile(roomId, socketId, position, type) {
+    if (!gameStates[roomId]) return null;
+    const state = gameStates[roomId];
+
+    const currentTurnPlayer = getCurrentTurnSocketId(roomId);
+    if (currentTurnPlayer !== socketId) {
+        return { error: "Not your turn" };
+    }
+
+    if (type !== "oasis" && type !== "mirage") {
+        return { error: "Invalid tile type" };
+    }
+
+    if (!Number.isInteger(position) || position <= 0 || position >= state.board.length - 1) {
+        return { error: "Tiles can't be placed on the start or finish space" };
+    }
+
+    if (state.board[position].length > 0) {
+        return { error: "Cannot place a tile on a space with camels" };
+    }
+
+    // A player's own tile doesn't block placement checks against itself, since it moves
+    const ownTilePosition = Object.keys(state.spectatorTiles).find(
+        pos => state.spectatorTiles[pos].owner === socketId
+    );
+
+    for (const [posStr, existingTile] of Object.entries(state.spectatorTiles)) {
+        if (posStr === ownTilePosition) continue;
+        const pos = Number(posStr);
+        if (Math.abs(pos - position) <= 1) {
+            return { error: "Too close to another spectator tile" };
+        }
+    }
+
+    if (ownTilePosition !== undefined) {
+        delete state.spectatorTiles[ownTilePosition];
+    }
+
+    state.spectatorTiles[position] = { owner: socketId, type };
+
+    // Move to next player's turn
+    state.currentTurnIndex = (state.currentTurnIndex + 1) % state.players.length;
+
+    return {
+        spectatorTiles: state.spectatorTiles,
+        currentTurnSocketId: getCurrentTurnSocketId(roomId),
+        position,
+        tileType: type,
+        actorId: socketId
+    };
+}
+
+// Returns the spectator tiles currently placed on the board for a room.
+function getSpectatorTiles(roomId) {
+    if (!gameStates[roomId]) return null;
+    return gameStates[roomId].spectatorTiles;
 }
 
 // Returns the full game state object for a given room.
@@ -399,6 +503,9 @@ function endRound(roomId) {
         state.bettingCards[color] = [5, 3, 2, 2];
     });
 
+    // Spectator tiles are returned to their owners at the end of each leg
+    state.spectatorTiles = {};
+
     // DON'T reset board - camels stay in their positions for next round
 
     return results;
@@ -433,6 +540,18 @@ function addBot(roomId, botIndex, botName) {
 function isBotTurn(roomId) {
     const currentId = getCurrentTurnSocketId(roomId);
     return currentId !== null && currentId.startsWith(BOT_PREFIX);
+}
+
+// Sets how hard the bots in a room play, applies to all bots in the room at once
+function setBotDifficulty(roomId, difficulty) {
+    if (!gameStates[roomId]) return;
+    gameStates[roomId].botDifficulty = difficulty;
+}
+
+// Returns the bot difficulty for a room, falls back to medium if somehow not set
+function getBotDifficulty(roomId) {
+    if (!gameStates[roomId]) return "medium";
+    return gameStates[roomId].botDifficulty || "medium";
 }
 
 // Transfers all game data from an old socket ID to a new one after a player reconnects.
@@ -474,6 +593,11 @@ function migratePlayerSocketId(roomId, oldSocketId, newSocketId, uid) {
     state.overallBets.loser.forEach(bet => {
         if (bet.socketId === oldSocketId) bet.socketId = newSocketId;
     });
+
+    // Migrate spectator tile ownership
+    for (const tile of Object.values(state.spectatorTiles)) {
+        if (tile.owner === oldSocketId) tile.owner = newSocketId;
+    }
 
     // Update UID mappings
     if (state.playerUids[oldSocketId] !== undefined) {
@@ -567,6 +691,11 @@ function removeDisconnectedPlayer(roomId, uid) {
     state.overallBets.winner = state.overallBets.winner.filter(bet => bet.socketId !== oldSocketId);
     state.overallBets.loser = state.overallBets.loser.filter(bet => bet.socketId !== oldSocketId);
 
+    // Remove the departing player's spectator tile from the board
+    for (const pos of Object.keys(state.spectatorTiles)) {
+        if (state.spectatorTiles[pos].owner === oldSocketId) delete state.spectatorTiles[pos];
+    }
+
     // Remove from disconnected players
     delete state.disconnectedPlayers[uid];
 
@@ -599,8 +728,12 @@ module.exports = {
     getPlayerBets,
     takeOverallBet,
     getOverallBets,
+    placeSpectatorTile,
+    getSpectatorTiles,
     addBot,
     isBotTurn,
+    setBotDifficulty,
+    getBotDifficulty,
     migratePlayerSocketId,
     markPlayerDisconnected,
     isPlayerDisconnected,

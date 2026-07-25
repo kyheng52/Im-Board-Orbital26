@@ -1,5 +1,5 @@
 const { joinRoom, leaveRoom, getPlayers, getPlayerBySocketId, getPlayerByUid, getRoomIdBySocketId } = require("./rooms");
-const { initGame, rollDice, getGameState, addPlayer, startGame, getCurrentTurnSocketId, getPlayerCoins, takeBettingCard, getBettingCards, getPlayerBets, takeOverallBet, getOverallBets, addBot, isBotTurn, migratePlayerSocketId, markPlayerDisconnected, isPlayerDisconnected, getDisconnectedPlayer, clearDisconnectionTimers, removeDisconnectedPlayer, getDisconnectedPlayers, isHumanPlayer } = require("./gameState");
+const { initGame, rollDice, getGameState, addPlayer, startGame, getCurrentTurnSocketId, getPlayerCoins, takeBettingCard, getBettingCards, getPlayerBets, takeOverallBet, getOverallBets, placeSpectatorTile, getSpectatorTiles, addBot, isBotTurn, setBotDifficulty, getBotDifficulty, migratePlayerSocketId, markPlayerDisconnected, isPlayerDisconnected, getDisconnectedPlayer, clearDisconnectionTimers, removeDisconnectedPlayer, getDisconnectedPlayers, isHumanPlayer } = require("./gameState");
 const { selectBestAction } = require("../game/monteCarlo");
 const admin = require("../firebaseAdmin");
 
@@ -20,11 +20,16 @@ function broadcastRollResult(io, roomId, result) {
   }
   const playerCoins = getPlayerCoins(roomId);
   io.to(roomId).emit("coinsUpdate", { playerCoins });
+  if (result.tileEffect) {
+    const tileOwnerName = state?.playerNames[result.tileEffect.ownerSocketId] ?? "Unknown";
+    io.to(roomId).emit("spectatorTileTriggered", { ...result.tileEffect, ownerName: tileOwnerName });
+  }
   if (result.roundOver && result.roundResults) {
     io.to(roomId).emit("coinsUpdate", { playerCoins });
     const bettingCards = getBettingCards(roomId);
     const playerBets = getPlayerBets(roomId);
     io.to(roomId).emit("bettingCardsUpdate", { bettingCards, playerBets });
+    io.to(roomId).emit("spectatorTilesUpdate", { spectatorTiles: getSpectatorTiles(roomId) });
   }
   if (result.gameOver && result.gameResults) {
     io.to(roomId).emit("gameOver", result.gameResults);
@@ -40,7 +45,8 @@ function processBotTurn(io, roomId) {
   if (state.board[state.board.length - 1].length > 0) return; // game over
 
   const botId = getCurrentTurnSocketId(roomId);
-  const action = selectBestAction(state, botId);
+  const difficulty = getBotDifficulty(roomId);
+  const action = selectBestAction(state, botId, difficulty);
 
   if (action.type === 'roll') {
     const result = rollDice(roomId, botId);
@@ -134,6 +140,10 @@ function initSocket(io) {
         const overallBets = getOverallBets(roomId);
         socket.emit("overallBetsUpdate", { overallBets });
 
+        // Send spectator tiles currently on the board
+        const spectatorTiles = getSpectatorTiles(roomId);
+        socket.emit("spectatorTilesUpdate", { spectatorTiles });
+
         // If it's their turn, notify them
         const currentTurnSocketId = getCurrentTurnSocketId(roomId);
         if (currentTurnSocketId === socket.id) {
@@ -199,6 +209,10 @@ function initSocket(io) {
       const overallBets = getOverallBets(roomId);
       socket.emit("overallBetsUpdate", { overallBets });
 
+      // Send spectator tiles currently on the board
+      const spectatorTiles = getSpectatorTiles(roomId);
+      socket.emit("spectatorTilesUpdate", { spectatorTiles });
+
       // Check if game has started and send current turn info
       const currentTurnSocketId = getCurrentTurnSocketId(roomId);
       if (currentTurnSocketId) {
@@ -229,13 +243,17 @@ function initSocket(io) {
       }, 500);
     });
 
-    socket.on("startBotGame", ({ roomId }) => {
+    socket.on("startBotGame", ({ roomId, difficulty }) => {
       const existingState = getGameState(roomId);
       if (!existingState) return;
       // Prevent double-starting if client reconnects and re-emits startBotGame
       if (existingState.players.some(id => id.startsWith("bot_"))) return;
 
-      console.log(`Starting bot game in room ${roomId}`);
+      // whatever the client sent has to be one of these three, otherwise just use medium
+      const chosenDifficulty = ["easy", "medium", "hard"].includes(difficulty) ? difficulty : "medium";
+      setBotDifficulty(roomId, chosenDifficulty);
+
+      console.log(`Starting bot game in room ${roomId} on ${chosenDifficulty} difficulty`);
 
       addBot(roomId, 0, "Bot 1");
       addBot(roomId, 1, "Bot 2");
@@ -298,6 +316,26 @@ function initSocket(io) {
           const bettingCards = getBettingCards(roomId);
           const playerBets = getPlayerBets(roomId);
           io.to(roomId).emit("bettingCardsUpdate", { bettingCards, playerBets });
+          io.to(roomId).emit("spectatorTilesUpdate", { spectatorTiles: getSpectatorTiles(roomId) });
+        }
+        setTimeout(() => processBotTurn(io, roomId), 800);
+      }
+    });
+
+    socket.on("placeSpectatorTile", ({ roomId, position, tileType }) => {
+      const result = placeSpectatorTile(roomId, socket.id, position, tileType);
+
+      if (result && result.error) {
+        socket.emit("rollError", { message: result.error });
+      } else if (result !== null) {
+        const state = getGameState(roomId);
+        const actorName = state?.playerNames[socket.id] ?? "Unknown";
+        io.to(roomId).emit("spectatorTilesUpdate", {
+          spectatorTiles: result.spectatorTiles,
+          moveInfo: { actorId: socket.id, actorName, action: "placeTile", tileType: result.tileType, position: result.position }
+        });
+        if (result.currentTurnSocketId) {
+          io.to(roomId).emit("turnUpdate", { currentTurnSocketId: result.currentTurnSocketId });
         }
         setTimeout(() => processBotTurn(io, roomId), 800);
       }

@@ -9,6 +9,7 @@ export default function Home() {
   const [username, setUsername] = useState("")
   const [roomCode, setRoomCode] = useState("")
   const [error, setError] = useState("")
+  const [botDifficulty, setBotDifficulty] = useState<"easy" | "medium" | "hard">("medium")
   const { user } = useAuth()
   const navigate = useNavigate()
 
@@ -43,7 +44,7 @@ export default function Home() {
     }
     setError("")
     const newRoomId = Math.random().toString(36).substring(2, 8)
-    navigate(`/game/${newRoomId}?mode=bots`)
+    navigate(`/game/${newRoomId}?mode=bots&difficulty=${botDifficulty}`)
   }
 
   // Navigates to the lobby using the room code the user typed in.
@@ -174,6 +175,46 @@ export default function Home() {
                 >
                   Create Race Room
                 </button>
+
+                {/* Bot difficulty, only used when the button below gets clicked */}
+                <div style={{ marginTop: "16px", marginBottom: "4px" }}>
+                  <p style={{
+                    fontSize: "13px",
+                    color: "var(--hieroglyph)",
+                    textAlign: "center",
+                    margin: "0 0 8px 0",
+                    textTransform: "uppercase",
+                    letterSpacing: "1px",
+                    fontWeight: 600
+                  }}>
+                    Bot Difficulty
+                  </p>
+                  <div style={{ display: "flex", gap: "8px" }}>
+                    {(["easy", "medium", "hard"] as const).map((level) => (
+                      <button
+                        key={level}
+                        type="button"
+                        onClick={() => setBotDifficulty(level)}
+                        style={{
+                          flex: 1,
+                          padding: "10px",
+                          borderRadius: "8px",
+                          border: botDifficulty === level ? "3px solid var(--gold-darker)" : "2px solid var(--gold)",
+                          background: botDifficulty === level ? "var(--gold-dark)" : "rgba(255, 255, 255, 0.5)",
+                          color: "var(--hieroglyph-dark)",
+                          fontFamily: "'Cinzel', serif",
+                          fontWeight: "bold",
+                          fontSize: "13px",
+                          textTransform: "capitalize",
+                          cursor: "pointer"
+                        }}
+                      >
+                        {level}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+
                 <button
                   onClick={roomCreateWithBots}
                   className="egyptian-button egyptian-button-turquoise"

@@ -6,12 +6,14 @@ import { useAuth } from "../authContext"
 import { useSocket } from "../socketContext"
 import ProtectedRoute from "~/protectedRoute"
 import { PyramidIcon } from "~/components/PyramidIcon"
+import { useVoiceChat } from "../useVoiceChat"
 
 export default function Game() {
   const { roomId } = useParams()
   const [searchParams] = useSearchParams()
   const navigate = useNavigate()
   const isBotMode = searchParams.get("mode") === "bots"
+  const botDifficulty = searchParams.get("difficulty") || "medium"
   const botGameStarted = useRef(false)
   const { user } = useAuth()
   const [username, setUsername] = useState("")
@@ -29,8 +31,11 @@ export default function Game() {
   const [showCoinAnimation, setShowCoinAnimation] = useState(false)
   const [overallBets, setOverallBets] = useState<{ winner: Array<{ socketId: string; color: string }>; loser: Array<{ socketId: string; color: string }> }>({ winner: [], loser: [] })
   const [showOverallBets, setShowOverallBets] = useState(false)
+  const [spectatorTiles, setSpectatorTiles] = useState<Record<string, { owner: string; type: "oasis" | "mirage" }>>({})
+  const [showTilePlacement, setShowTilePlacement] = useState(false)
+  const [selectedTileType, setSelectedTileType] = useState<"oasis" | "mirage" | null>(null)
   const [moveNotifications, setMoveNotifications] = useState<Array<{
-    id: number; actorName: string; action: string; color?: string; value?: number; betType?: string
+    id: number; actorName: string; action: string; color?: string; value?: number; betType?: string; tileType?: string
   }>>([])
   const notifIdRef = useRef(0)
   const [roundEndData, setRoundEndData] = useState<{ winningCamel: string; playerResults: Record<string, { bets: any[]; coinsWon: number; newTotal: number }> } | null>(null)
@@ -39,9 +44,11 @@ export default function Game() {
   const [gameEndedData, setGameEndedData] = useState<{ reason: string; message: string } | null>(null)
   const totalSpaces = 17
   const { socket } = useSocket()
+  // start voice chat as soon as we know who's logged in and what room we're in
+  const voiceChat = useVoiceChat(roomId, !!user)
 
   // Appends a notification to the list and removes it automatically after 3.5 seconds.
-  function addNotification(notif: { actorName: string; action: string; color?: string; value?: number; betType?: string }) {
+  function addNotification(notif: { actorName: string; action: string; color?: string; value?: number; betType?: string; tileType?: string }) {
     const id = notifIdRef.current++
     setMoveNotifications(prev => [...prev.slice(-3), { ...notif, id }])
     setTimeout(() => setMoveNotifications(prev => prev.filter(n => n.id !== id)), 3500)
@@ -134,6 +141,19 @@ export default function Game() {
       }
     }
 
+    // Updates the spectator tiles on the board and shows a notification when another player places one.
+    const handleSpectatorTilesUpdate = ({ spectatorTiles, moveInfo }: any) => {
+      setSpectatorTiles(spectatorTiles || {})
+      if (moveInfo && moveInfo.actorId !== socket.id) {
+        addNotification({ actorName: moveInfo.actorName, action: "placeTile", tileType: moveInfo.tileType })
+      }
+    }
+
+    // Shows a notification when a camel lands on a spectator tile and gets bumped.
+    const handleSpectatorTileTriggered = ({ ownerName, camel, tileType }: any) => {
+      addNotification({ actorName: ownerName, action: "tileEffect", color: camel, tileType })
+    }
+
     // Adds a player to the disconnected list and starts showing their reconnection countdown.
     const handlePlayerDisconnected = ({ uid, username, timeRemaining }: any) => {
       console.log(`Player ${username} disconnected, ${timeRemaining}s to reconnect`)
@@ -190,7 +210,7 @@ export default function Game() {
       socket.emit("joinRoom", { roomId, username })
       if (isBotMode && !botGameStarted.current) {
         botGameStarted.current = true
-        setTimeout(() => socket.emit("startBotGame", { roomId }), 150)
+        setTimeout(() => socket.emit("startBotGame", { roomId, difficulty: botDifficulty }), 150)
       }
     }
 
@@ -202,6 +222,8 @@ export default function Game() {
     socket.on("bettingCardsUpdate", handleBettingCardsUpdate)
     socket.on("gameOver", handleGameOver)
     socket.on("overallBetsUpdate", handleOverallBetsUpdate)
+    socket.on("spectatorTilesUpdate", handleSpectatorTilesUpdate)
+    socket.on("spectatorTileTriggered", handleSpectatorTileTriggered)
     socket.on("playerDisconnected", handlePlayerDisconnected)
     socket.on("disconnectionUpdate", handleDisconnectionUpdate)
     socket.on("playerReconnected", handlePlayerReconnected)
@@ -222,6 +244,8 @@ export default function Game() {
       socket.off("bettingCardsUpdate", handleBettingCardsUpdate)
       socket.off("gameOver", handleGameOver)
       socket.off("overallBetsUpdate", handleOverallBetsUpdate)
+      socket.off("spectatorTilesUpdate", handleSpectatorTilesUpdate)
+      socket.off("spectatorTileTriggered", handleSpectatorTileTriggered)
       socket.off("playerDisconnected", handlePlayerDisconnected)
       socket.off("disconnectionUpdate", handleDisconnectionUpdate)
       socket.off("playerReconnected", handlePlayerReconnected)
@@ -250,6 +274,27 @@ export default function Game() {
   function handleTakeOverallBet(type: "winner" | "loser", color: string) {
     socket?.emit("overallBet", { roomId, type, color })
     setShowOverallBets(false)
+  }
+
+  // Returns true if a spectator tile could legally be placed on this track space right now.
+  function isValidTilePlacement(index: number) {
+    if (!selectedTileType) return false
+    if (index === 0 || index === totalSpaces - 1) return false
+    if ((board[index]?.length || 0) > 0) return false
+    const ownTilePosition = Object.entries(spectatorTiles).find(([, tile]) => tile.owner === socket?.id)?.[0]
+    for (const posStr of Object.keys(spectatorTiles)) {
+      if (posStr === ownTilePosition) continue
+      if (Math.abs(Number(posStr) - index) <= 1) return false
+    }
+    return true
+  }
+
+  // Emits the place spectator tile event for the chosen type and position, then resets the picker.
+  function handlePlaceSpectatorTile(position: number) {
+    if (!selectedTileType || !isValidTilePlacement(position)) return
+    socket?.emit("placeSpectatorTile", { roomId, position, tileType: selectedTileType })
+    setShowTilePlacement(false)
+    setSelectedTileType(null)
   }
 
 
@@ -318,6 +363,57 @@ export default function Game() {
               }}>
                 Room: {roomId?.toUpperCase()}
               </h2>
+              {isBotMode && (
+                <p style={{
+                  fontSize: "12px",
+                  color: "var(--hieroglyph)",
+                  textAlign: "center",
+                  margin: "6px 0 0 0",
+                  textTransform: "uppercase",
+                  letterSpacing: "1px"
+                }}>
+                  Bots on {botDifficulty} difficulty
+                </p>
+              )}
+            </div>
+
+            {/* Voice Chat */}
+            <div className="papyrus-card" style={{ minWidth: "220px", textAlign: "center" }}>
+              <h3 style={{
+                fontFamily: "'Cinzel', serif",
+                fontSize: "14px",
+                color: "var(--hieroglyph-dark)",
+                margin: "0 0 10px 0",
+                textTransform: "uppercase",
+                letterSpacing: "1px"
+              }}>
+                Voice Chat
+              </h3>
+              {voiceChat.error ? (
+                <div style={{ fontSize: "12px", color: "var(--terracotta-dark)" }}>
+                  {voiceChat.error}
+                </div>
+              ) : (
+                <button
+                  onClick={voiceChat.toggleMute}
+                  disabled={!voiceChat.joined}
+                  className="egyptian-button"
+                  style={{
+                    fontSize: "14px",
+                    padding: "10px 20px",
+                    background: voiceChat.muted ? "var(--terracotta-dark)" : "var(--turquoise-dark)",
+                    borderColor: voiceChat.muted ? "var(--terracotta-dark)" : "var(--turquoise-dark)"
+                  }}
+                >
+                  {voiceChat.connecting
+                    ? "Connecting..."
+                    : !voiceChat.joined
+                      ? "Not connected"
+                      : voiceChat.muted
+                        ? "Unmute Mic"
+                        : "Mute Mic"}
+                </button>
+              )}
             </div>
 
             {/* Player Coins */}
@@ -752,10 +848,13 @@ export default function Game() {
             {board && Array.from({ length: totalSpaces }).map((_, index) => {
               const pos = getCircularPosition(index)
               const camelsHere = board[index] || []
+              const tileHere = spectatorTiles[index]
+              const placeable = showTilePlacement && selectedTileType && isMyTurn && isValidTilePlacement(index)
 
               return (
                 <div
                   key={index}
+                  onClick={placeable ? () => handlePlaceSpectatorTile(index) : undefined}
                   style={{
                     position: "absolute",
                     left: `${pos.x}%`,
@@ -766,16 +865,45 @@ export default function Game() {
                     background: index === 0
                       ? "var(--turquoise-dark)"
                       : "var(--sand-dark)",
-                    border: `4px solid ${index === 0 ? "var(--turquoise-dark)" : "var(--gold-dark)"}`,
+                    border: placeable
+                      ? "4px dashed #2ecc71"
+                      : `4px solid ${index === 0 ? "var(--turquoise-dark)" : "var(--gold-dark)"}`,
                     borderRadius: "12px",
                     display: "flex",
                     flexDirection: "column",
                     alignItems: "center",
                     justifyContent: "center",
-                    boxShadow: "0 4px 8px rgba(0, 0, 0, 0.3), inset 0 2px 4px rgba(255, 255, 255, 0.3)",
+                    boxShadow: placeable
+                      ? "0 0 0 4px rgba(46, 204, 113, 0.4)"
+                      : "0 4px 8px rgba(0, 0, 0, 0.3), inset 0 2px 4px rgba(255, 255, 255, 0.3)",
+                    cursor: placeable ? "pointer" : "default",
                     zIndex: 10
                   }}
                 >
+                  {/* Spectator Tile Marker */}
+                  {tileHere && (
+                    <div
+                      title={`${tileHere.type === "oasis" ? "Oasis" : "Mirage"} tile, placed by ${playerCoins[tileHere.owner]?.username ?? "Unknown"}`}
+                      style={{
+                        position: "absolute",
+                        bottom: "-10px",
+                        right: "-10px",
+                        width: "26px",
+                        height: "26px",
+                        borderRadius: "50%",
+                        display: "flex",
+                        alignItems: "center",
+                        justifyContent: "center",
+                        fontSize: "14px",
+                        background: tileHere.type === "oasis" ? "#2ecc71" : "#8e44ad",
+                        border: "2px solid white",
+                        boxShadow: "0 2px 4px rgba(0, 0, 0, 0.4)",
+                        zIndex: 20
+                      }}
+                    >
+                      {tileHere.type === "oasis" ? "☀️" : "🌙"}
+                    </div>
+                  )}
                   {/* Tile Number */}
                   <div style={{
                     position: "absolute",
@@ -910,7 +1038,7 @@ export default function Game() {
                 </button>
 
                 <button
-                  onClick={() => { setShowBettingCards(!showBettingCards); setShowOverallBets(false) }}
+                  onClick={() => { setShowBettingCards(!showBettingCards); setShowOverallBets(false); setShowTilePlacement(false); setSelectedTileType(null) }}
                   disabled={!isMyTurn}
                   className="egyptian-button egyptian-button-turquoise"
                   style={{ fontSize: "18px", padding: "16px 32px" }}
@@ -919,12 +1047,21 @@ export default function Game() {
                 </button>
 
                 <button
-                  onClick={() => { setShowOverallBets(!showOverallBets); setShowBettingCards(false) }}
+                  onClick={() => { setShowOverallBets(!showOverallBets); setShowBettingCards(false); setShowTilePlacement(false); setSelectedTileType(null) }}
                   disabled={!isMyTurn}
                   className="egyptian-button"
                   style={{ fontSize: "18px", padding: "16px 32px", background: "var(--terracotta-dark)", borderColor: "var(--terracotta-dark)" }}
                 >
                   {showOverallBets ? "Hide Overall" : "Overall Bet"}
+                </button>
+
+                <button
+                  onClick={() => { setShowTilePlacement(!showTilePlacement); setShowBettingCards(false); setShowOverallBets(false); setSelectedTileType(null) }}
+                  disabled={!isMyTurn}
+                  className="egyptian-button"
+                  style={{ fontSize: "18px", padding: "16px 32px", background: "#8e44ad", borderColor: "#8e44ad" }}
+                >
+                  {showTilePlacement ? "Hide Tile" : "Spectator Tile"}
                 </button>
               </div>
             </div>
@@ -1094,6 +1231,77 @@ export default function Game() {
               </div>
             )}
 
+            {/* Spectator Tile Panel */}
+            {showTilePlacement && isMyTurn && (
+              <div style={{
+                background: "rgba(142, 68, 173, 0.08)",
+                padding: "24px",
+                borderRadius: "12px",
+                border: "3px solid #8e44ad",
+                marginBottom: "24px"
+              }}>
+                <h3 style={{
+                  fontFamily: "'Cinzel', serif",
+                  fontSize: "22px",
+                  color: "#8e44ad",
+                  marginBottom: "6px",
+                  textAlign: "center"
+                }}>
+                  Place a Spectator Tile
+                </h3>
+                <p style={{
+                  textAlign: "center",
+                  fontSize: "13px",
+                  color: "var(--hieroglyph)",
+                  fontStyle: "italic",
+                  marginBottom: "16px"
+                }}>
+                  {selectedTileType
+                    ? "Now click a highlighted space on the track to place it."
+                    : "Choose a tile side, then pick a space on the track."}
+                  {" "}Landing camels get bumped an extra space and you earn a coin.
+                </p>
+                <div style={{ display: "flex", gap: "16px", justifyContent: "center" }}>
+                  <button
+                    onClick={() => setSelectedTileType(selectedTileType === "oasis" ? null : "oasis")}
+                    style={{
+                      width: "140px",
+                      padding: "16px",
+                      borderRadius: "10px",
+                      border: selectedTileType === "oasis" ? "4px solid white" : "3px solid #333",
+                      background: "#2ecc71",
+                      color: "white",
+                      fontWeight: "bold",
+                      cursor: "pointer",
+                      boxShadow: selectedTileType === "oasis" ? "0 0 0 3px var(--gold-darker)" : "0 3px 6px rgba(0,0,0,0.3)"
+                    }}
+                  >
+                    <div style={{ fontSize: "24px" }}>☀️</div>
+                    Oasis
+                    <div style={{ fontSize: "12px", fontWeight: "normal" }}>+1 forward</div>
+                  </button>
+                  <button
+                    onClick={() => setSelectedTileType(selectedTileType === "mirage" ? null : "mirage")}
+                    style={{
+                      width: "140px",
+                      padding: "16px",
+                      borderRadius: "10px",
+                      border: selectedTileType === "mirage" ? "4px solid white" : "3px solid #333",
+                      background: "#8e44ad",
+                      color: "white",
+                      fontWeight: "bold",
+                      cursor: "pointer",
+                      boxShadow: selectedTileType === "mirage" ? "0 0 0 3px var(--gold-darker)" : "0 3px 6px rgba(0,0,0,0.3)"
+                    }}
+                  >
+                    <div style={{ fontSize: "24px" }}>🌙</div>
+                    Mirage
+                    <div style={{ fontSize: "12px", fontWeight: "normal" }}>-1 backward</div>
+                  </button>
+                </div>
+              </div>
+            )}
+
             {/* Your Bets */}
             {playerBets[socket?.id || ""] && playerBets[socket.id].length > 0 && (
               <div style={{
@@ -1236,6 +1444,8 @@ export default function Game() {
                 {notif.action === "rolled" && `rolled the ${notif.color} camel, moved ${notif.value}`}
                 {notif.action === "bet" && `placed a bet on ${notif.color}`}
                 {notif.action === "overallBet" && `overall ${notif.betType} bet on ${notif.color}`}
+                {notif.action === "placeTile" && `placed a ${notif.tileType} tile on the track`}
+                {notif.action === "tileEffect" && `'s ${notif.tileType} tile bumped the ${notif.color} camel, +1 coin`}
                 {notif.action === "reconnected" && `reconnected to the game`}
                 {notif.action === "removed" && `was removed from the game`}
               </div>
