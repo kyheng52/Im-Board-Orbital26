@@ -62,7 +62,9 @@ function getPlayerCoins(roomId) {
     for (const socketId of gameStates[roomId].players) {
         coins[socketId] = {
             username: gameStates[roomId].playerNames[socketId],
-            coins: gameStates[roomId].playerCoins[socketId] || 0
+            coins: gameStates[roomId].playerCoins[socketId] || 0,
+            // frontend needs this to match a player up with their agora voice uid, bots won't have one
+            uid: gameStates[roomId].playerUids[socketId] || null
         };
     }
     return coins;

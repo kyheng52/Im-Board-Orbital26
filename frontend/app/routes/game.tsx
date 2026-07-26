@@ -24,7 +24,7 @@ export default function Game() {
   const [isMyTurn, setIsMyTurn] = useState(false)
   const [currentTurnSocketId, setCurrentTurnSocketId] = useState<string | null>(null)
   const [showYourTurn, setShowYourTurn] = useState(false)
-  const [playerCoins, setPlayerCoins] = useState<Record<string, { username: string; coins: number }>>({})
+  const [playerCoins, setPlayerCoins] = useState<Record<string, { username: string; coins: number; uid?: string | null }>>({})
   const [bettingCards, setBettingCards] = useState<Record<string, number[]>>({})
   const [playerBets, setPlayerBets] = useState<Record<string, Array<{ color: string; value: number }>>>({})
   const [showBettingCards, setShowBettingCards] = useState(false)
@@ -115,7 +115,7 @@ export default function Game() {
     }
 
     // Refreshes the coin totals for all players in the scoreboard.
-    const handleCoinsUpdate = ({ playerCoins }: { playerCoins: Record<string, { username: string; coins: number }> }) => {
+    const handleCoinsUpdate = ({ playerCoins }: { playerCoins: Record<string, { username: string; coins: number; uid?: string | null }> }) => {
       setPlayerCoins(playerCoins)
     }
 
@@ -410,8 +410,8 @@ export default function Game() {
                     : !voiceChat.joined
                       ? "Not connected"
                       : voiceChat.muted
-                        ? "Unmute Mic"
-                        : "Mute Mic"}
+                        ? "Unmute"
+                        : "Mute"}
                 </button>
               )}
             </div>
@@ -434,38 +434,58 @@ export default function Game() {
                 Players
               </h3>
               <div style={{ display: "flex", flexDirection: "column", gap: "8px" }}>
-                {Object.entries(playerCoins).map(([socketId, data]) => (
-                  <div
-                    key={socketId}
-                    style={{
-                      background: socket?.id === socketId
-                        ? "var(--turquoise-dark)"
-                        : "rgba(255, 255, 255, 0.6)",
-                      padding: "10px 16px",
-                      borderRadius: "8px",
-                      border: socket?.id === socketId ? "3px solid var(--turquoise-dark)" : "2px solid var(--gold-darker)",
-                      display: "flex",
-                      justifyContent: "space-between",
-                      alignItems: "center"
-                    }}
-                  >
-                    <span style={{
-                      fontWeight: "bold",
-                      color: socket?.id === socketId ? "white" : "var(--hieroglyph-dark)",
-                      fontSize: "14px"
-                    }}>
-                      {data.username} {socket?.id === socketId ? "(You)" : ""}
-                    </span>
-                    <span style={{
-                      fontSize: "18px",
-                      fontWeight: "bold",
-                      color: socket?.id === socketId ? "white" : "var(--gold-darker)",
-                      fontFamily: "'Cinzel', serif"
-                    }}>
-                      {data.coins} <img src="/coin.png" alt="coin" style={{ width: "16px", height: "16px", objectFit: "contain", verticalAlign: "middle" }} />
-                    </span>
-                  </div>
-                ))}
+                {Object.entries(playerCoins).map(([socketId, data]) => {
+                  const isSpeaking = !!data.uid && voiceChat.speakingUids.includes(data.uid)
+                  return (
+                    <div
+                      key={socketId}
+                      style={{
+                        background: socket?.id === socketId
+                          ? "var(--turquoise-dark)"
+                          : "rgba(255, 255, 255, 0.6)",
+                        padding: "10px 16px",
+                        borderRadius: "8px",
+                        border: isSpeaking
+                          ? "3px solid #2ecc71"
+                          : socket?.id === socketId ? "3px solid var(--turquoise-dark)" : "2px solid var(--gold-darker)",
+                        boxShadow: isSpeaking ? "0 0 10px 2px rgba(46, 204, 113, 0.6)" : "none",
+                        display: "flex",
+                        justifyContent: "space-between",
+                        alignItems: "center",
+                        transition: "box-shadow 0.15s ease, border-color 0.15s ease"
+                      }}
+                    >
+                      <span style={{
+                        fontWeight: "bold",
+                        color: socket?.id === socketId ? "white" : "var(--hieroglyph-dark)",
+                        fontSize: "14px",
+                        display: "flex",
+                        alignItems: "center",
+                        gap: "6px"
+                      }}>
+                        {isSpeaking && (
+                          <span style={{
+                            width: "8px",
+                            height: "8px",
+                            borderRadius: "50%",
+                            background: "#2ecc71",
+                            animation: "speakPulse 1s ease-in-out infinite",
+                            flexShrink: 0
+                          }} />
+                        )}
+                        {data.username} {socket?.id === socketId ? "(You)" : ""}
+                      </span>
+                      <span style={{
+                        fontSize: "18px",
+                        fontWeight: "bold",
+                        color: socket?.id === socketId ? "white" : "var(--gold-darker)",
+                        fontFamily: "'Cinzel', serif"
+                      }}>
+                        {data.coins} <img src="/coin.png" alt="coin" style={{ width: "16px", height: "16px", objectFit: "contain", verticalAlign: "middle" }} />
+                      </span>
+                    </div>
+                  )
+                })}
               </div>
             </div>
           </div>
