@@ -35,7 +35,7 @@ export default function Login() {
     }
   }
 
-  // Signs the user in via Google popup, then redirects based on whether a username exists
+  // Signs the user in via Google popup, then redirects based on whether a username exists.
   async function handleGoogleLogin() {
     setLoading(true)
     setError("")
