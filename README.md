@@ -12,7 +12,7 @@ Repository for Orbital project I'm Board.
 ### 1. Clone the repository
 
 ```bash
-git clone https://github.com/<your-org>/Im-Board-Orbital26.git
+git clone https://github.com/kyheng52/Im-Board-Orbital26.git
 cd Im-Board-Orbital26
 ```
 
@@ -31,24 +31,24 @@ Firebase provides the login system (Auth) and the database (Firestore) for this 
 
 The app supports logging in with email/password and with Google.
 
-1. In the left sidebar, go to **Build > Authentication**.
+1. In the left sidebar, go to **Security > Authentication**.
 2. Click **Get started**.
 3. Under the **Sign-in method** tab, click **Email/Password**, toggle it **Enable**, and click **Save**.
 4. Click **Add new provider**, choose **Google**, toggle it **Enable**, pick a support email, and click **Save**.
 
 #### 2b. Create the Firestore database
 
-1. In the left sidebar, go to **Build > Firestore Database**.
+1. In the left sidebar, go to **Databases and Storage > Firestore**.
 2. Click **Create database**.
 3. Choose any location close to you, and click **Next**.
 4. Select **Start in test mode** and click **Create**.
 
 #### 2c. Register a web app and get your config
 
-1. Click the gear icon next to **Project Overview** (top left) and choose **Project settings**.
-2. Scroll down to **Your apps** and click the **</>** (web) icon to register a new web app.
+1. Click the **Project Overview** (top left) and click **Add App**
+2. Click the **</>** (web) icon to register a new web app.
 3. Give it a nickname (e.g. `im-board-web`) and click **Register app**. You don't need Firebase Hosting.
-4. You'll now see a `firebaseConfig` object with values like `apiKey`, `authDomain`, etc.
+4. You'll now see a `firebaseConfig` object with values like `apiKey`, `authDomain`, etc. Keep this page.
 
 ---
 
@@ -93,12 +93,12 @@ cp backend/.env.example backend/.env
 
 #### 5a. Get Agora credentials
 
-1. Go to [agora.io](https://www.agora.io/) and click **Sign up** (top right). Verify your email when prompted.
-2. Once logged in, you'll land on the [Agora console](https://console.agora.io/). Click **Project Management** in the left sidebar.
-3. Click **Create** (or **Project Management > Create a Project**).
-4. Give it any name (e.g. `im-board-dev`), select **Secured mode: APP ID + Token** as the authentication mechanism, and click **Submit**.
-5. Your new project now appears in the list with an **App ID** column — copy that value.
-6. In that row, click the **Config** icon (or open the project) to find **Primary Certificate**. Click the eye/reveal icon to show it, and copy that value too.
+1. Go to [agora.io](https://www.agora.io/) and click **Get Started** (top right). Verify your email when prompted. Choose **Realtime Communications Builder**.
+2. Once logged in, you'll land on the [Agora console](https://console.agora.io/). Click **Projects** in the left sidebar.
+3. Click **Create**.
+4. Give it any name (e.g. `im-board-dev`), and select use case as **Social>Chatroom**, and click **Submit**.
+5. Your new project now appears in the list with an **App ID** column. Keep this value for later.
+6. In that row, click the **Config/Edit** icon (or open the project) to find **Primary Certificate**. Click the eye/reveal icon to show it, and copy that value too.
 
 #### 5b. Fill in the backend `.env`
 
