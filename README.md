@@ -2,12 +2,10 @@
 
 Repository for Orbital project I'm Board.
 
-## Local Development Setup
 
 ### Prerequisites
 
 - [Node.js](https://nodejs.org/) v20 or higher
-- A Firebase project (the team's shared project or your own)
 
 ---
 
@@ -20,7 +18,41 @@ cd Im-Board-Orbital26
 
 ---
 
-### 2. Configure the frontend environment
+### 2. Create a Firebase project
+
+Firebase provides the login system (Auth) and the database (Firestore) for this app.
+
+1. Go to the [Firebase console](https://console.firebase.google.com/) and sign in with your Google account.
+2. Click **Add project** (or **Create a project**).
+3. Give it any name (e.g. `im-board-dev`) and click **Continue**.
+4. Click **Create project**, then **Continue** once it finishes.
+
+#### 2a. Enable sign-in methods
+
+The app supports logging in with email/password and with Google.
+
+1. In the left sidebar, go to **Build > Authentication**.
+2. Click **Get started**.
+3. Under the **Sign-in method** tab, click **Email/Password**, toggle it **Enable**, and click **Save**.
+4. Click **Add new provider**, choose **Google**, toggle it **Enable**, pick a support email, and click **Save**.
+
+#### 2b. Create the Firestore database
+
+1. In the left sidebar, go to **Build > Firestore Database**.
+2. Click **Create database**.
+3. Choose any location close to you, and click **Next**.
+4. Select **Start in test mode** and click **Create**.
+
+#### 2c. Register a web app and get your config
+
+1. Click the gear icon next to **Project Overview** (top left) and choose **Project settings**.
+2. Scroll down to **Your apps** and click the **</>** (web) icon to register a new web app.
+3. Give it a nickname (e.g. `im-board-web`) and click **Register app**. You don't need Firebase Hosting.
+4. You'll now see a `firebaseConfig` object with values like `apiKey`, `authDomain`, etc.
+
+---
+
+### 3. Configure the frontend environment
 
 Create a `.env` file inside the `frontend/` directory:
 
@@ -28,7 +60,7 @@ Create a `.env` file inside the `frontend/` directory:
 cp frontend/.env.example frontend/.env
 ```
 
-Populate `frontend/.env` with your Firebase project's web app config (found in the Firebase console under **Project Settings > Your apps**):
+Open `frontend/.env` in your editor and fill it in using the `firebaseConfig` values from step 2c:
 
 ```env
 VITE_FIREBASE_API_KEY=your_api_key
@@ -39,38 +71,47 @@ VITE_FIREBASE_MESSAGING_SENDER_ID=your_sender_id
 VITE_FIREBASE_APP_ID=your_app_id
 ```
 
+
+### 4. Configure the backend service account
+
+The backend uses the Firebase Admin SDK, which authenticates using a service account key (not the web config above).
+
+1. In the Firebase console, go to **Project settings > Service accounts**.
+2. Click **Generate new private key**, then confirm **Generate key** — this downloads a `.json` file.
+3. Move that file into the `backend/` folder and rename it to exactly `serviceAccountKey.json`, so the final path is `backend/serviceAccountKey.json`.
+
+
 ---
 
-### 3. Configure the backend service account
+### 5. Configure voice chat with Agora
 
-The backend uses Firebase Admin SDK and requires a service account key.
-
-1. In the Firebase console, go to **Project Settings > Service accounts**.
-2. Click **Generate new private key** and download the JSON file.
-3. Rename it to `serviceAccountKey.json` and place it at `backend/serviceAccountKey.json`.
-
----
-
-### 4. Configure voice chat (optional)
-
-Voice chat runs on Agora and needs its own credentials. The rest of the app works fine without this step, skipping it just means the mic button will show an error in-game.
+Voice chat runs on Agora and needs its own credentials.
 
 ```bash
 cp backend/.env.example backend/.env
 ```
 
-Populate `backend/.env` with an Agora App ID and App Certificate:
+#### 5a. Get Agora credentials
+
+1. Go to [agora.io](https://www.agora.io/) and click **Sign up** (top right). Verify your email when prompted.
+2. Once logged in, you'll land on the [Agora console](https://console.agora.io/). Click **Project Management** in the left sidebar.
+3. Click **Create** (or **Project Management > Create a Project**).
+4. Give it any name (e.g. `im-board-dev`), select **Secured mode: APP ID + Token** as the authentication mechanism, and click **Submit**.
+5. Your new project now appears in the list with an **App ID** column — copy that value.
+6. In that row, click the **Config** icon (or open the project) to find **Primary Certificate**. Click the eye/reveal icon to show it, and copy that value too.
+
+#### 5b. Fill in the backend `.env`
+
+Open `backend/.env` and paste in the values from above:
 
 ```env
 AGORA_APP_ID=your_app_id
 AGORA_APP_CERTIFICATE=your_app_certificate
 ```
 
-Get these from a teammate who already has an Agora project set up, or create your own at [agora.io](https://www.agora.io/) (**Project Management > your project > Config**, using **Secured mode: APP ID + Token**). The App ID isn't sensitive, but the App Certificate is a secret, get it privately, never commit it or paste it into a shared doc.
-
 ---
 
-### 5. Install dependencies
+### 6. Install dependencies
 
 Install dependencies for the frontend and backend separately:
 
@@ -81,31 +122,30 @@ cd ../backend && npm install
 
 ---
 
-### 6. Start the backend
+### 7. Start the backend
 
 ```bash
 cd backend
 npm start
 ```
 
-The backend server will start on **http://localhost:3001**.
-
-> Note: the frontend has the backend URL hardcoded to `http://localhost:3001` in `frontend/app/socket.ts`. If you change the backend port, update that file too.
+The backend server will start on **http://localhost:3001**. 
 
 ---
 
-### 7. Start the frontend
+### 8. Start the frontend
 
-Open a second terminal:
+Open a **second** terminal (keep the backend running in the first one):
 
 ```bash
 cd frontend
 npm run dev
 ```
 
-The frontend dev server will start on **http://localhost:5173**.
+The frontend dev server will start on **http://localhost:5173**. Open that URL in your browser.
 
 ---
+
 
 ### Multiplayer testing
 
