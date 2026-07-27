@@ -44,7 +44,7 @@ export default function Game() {
   const [gameEndedData, setGameEndedData] = useState<{ reason: string; message: string } | null>(null)
   const totalSpaces = 17
   const { socket } = useSocket()
-  // start voice chat as soon as we know who's logged in and what room we're in
+  // start voice chat
   const voiceChat = useVoiceChat(roomId, !!user)
 
   // Appends a notification to the list and removes it automatically after 3.5 seconds.
@@ -119,7 +119,7 @@ export default function Game() {
       setPlayerCoins(playerCoins)
     }
 
-    // Updates the betting card display and shows a notification when another player places a bet
+    // Updates the betting card display and shows a notifiction when another player place a bet
     const handleBettingCardsUpdate = ({ bettingCards, playerBets, moveInfo }: any) => {
       setBettingCards(bettingCards)
       setPlayerBets(playerBets)
@@ -141,7 +141,7 @@ export default function Game() {
       }
     }
 
-    // Updates the spectator tiles on the board and shows a notification when another player places one.
+    // Updates the spetator tiles on the board and shows a notification when another player places one.
     const handleSpectatorTilesUpdate = ({ spectatorTiles, moveInfo }: any) => {
       setSpectatorTiles(spectatorTiles || {})
       if (moveInfo && moveInfo.actorId !== socket.id) {
@@ -264,7 +264,7 @@ export default function Game() {
     setTimeout(() => setShowCoinAnimation(false), 1500)
   }
 
-  // Emits the take betting card event for the chosen color and closes the card picker
+  // Emits the take betting card event for the chose color and closes the card picker
   function handleTakeBettingCard(color: string) {
     socket?.emit("takeBettingCard", { roomId, color })
     setShowBettingCards(false)
