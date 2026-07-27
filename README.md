@@ -25,7 +25,7 @@ cd Im-Board-Orbital26
 Create a `.env` file inside the `frontend/` directory:
 
 ```bash
-cp frontend/.env.example frontend/.env   # if an example file exists, otherwise create it manually
+cp frontend/.env.example frontend/.env
 ```
 
 Populate `frontend/.env` with your Firebase project's web app config (found in the Firebase console under **Project Settings > Your apps**):
@@ -51,7 +51,26 @@ The backend uses Firebase Admin SDK and requires a service account key.
 
 ---
 
-### 4. Install dependencies
+### 4. Configure voice chat (optional)
+
+Voice chat runs on Agora and needs its own credentials. The rest of the app works fine without this step, skipping it just means the mic button will show an error in-game.
+
+```bash
+cp backend/.env.example backend/.env
+```
+
+Populate `backend/.env` with an Agora App ID and App Certificate:
+
+```env
+AGORA_APP_ID=your_app_id
+AGORA_APP_CERTIFICATE=your_app_certificate
+```
+
+Get these from a teammate who already has an Agora project set up, or create your own at [agora.io](https://www.agora.io/) (**Project Management > your project > Config**, using **Secured mode: APP ID + Token**). The App ID isn't sensitive, but the App Certificate is a secret, get it privately, never commit it or paste it into a shared doc.
+
+---
+
+### 5. Install dependencies
 
 Install dependencies for the frontend and backend separately:
 
@@ -62,7 +81,7 @@ cd ../backend && npm install
 
 ---
 
-### 5. Start the backend
+### 6. Start the backend
 
 ```bash
 cd backend
@@ -75,7 +94,7 @@ The backend server will start on **http://localhost:3001**.
 
 ---
 
-### 6. Start the frontend
+### 7. Start the frontend
 
 Open a second terminal:
 
@@ -94,6 +113,7 @@ The frontend dev server will start on **http://localhost:5173**.
 2. Create a room lobby on one user account, and join the room using the room code with the other user.
 3. Check that the lobby details are updated simultaneously in real time to reflect the users in the lobby.
 4. Enter the game room and check that the game state on all player screens updates simultaneously.
+5. If step 4 above was completed, check that the mute button in-game switches from "Connecting..." to "Mute Mic" on both windows, and that unmuting one window is audible on the other.
 
 ---
 
@@ -103,5 +123,6 @@ The frontend dev server will start on **http://localhost:5173**.
 |----------|-------------------------------------------------|
 | Frontend | React Router v7, React 19, Tailwind CSS v4, TypeScript |
 | Realtime | Socket.io (client + server)                     |
+| Voice    | Agora RTC                                       |
 | Auth/DB  | Firebase Auth, Firestore                        |
 | Backend  | Node.js, Express, Firebase Admin SDK            |

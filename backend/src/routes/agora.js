@@ -7,8 +7,6 @@ const router = express.Router();
 const APP_ID = process.env.AGORA_APP_ID;
 const APP_CERTIFICATE = process.env.AGORA_APP_CERTIFICATE;
 
-// how long a token stays valid for, in seconds. an hour felt like a safe bet,
-// client refetches a new one before this runs out
 const TOKEN_LIFETIME = 3600;
 
 // GET /api/agora/token?roomId=xyz

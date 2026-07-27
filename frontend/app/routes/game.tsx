@@ -900,7 +900,7 @@ export default function Game() {
                     zIndex: 10
                   }}
                 >
-                  {/* Spectator Tile Marker */}
+                  {/* Spectator Tile Marker, green dot for oasis, red dot for mirage */}
                   {tileHere && (
                     <div
                       title={`${tileHere.type === "oasis" ? "Oasis" : "Mirage"} tile, placed by ${playerCoins[tileHere.owner]?.username ?? "Unknown"}`}
@@ -911,18 +911,12 @@ export default function Game() {
                         width: "26px",
                         height: "26px",
                         borderRadius: "50%",
-                        display: "flex",
-                        alignItems: "center",
-                        justifyContent: "center",
-                        fontSize: "14px",
-                        background: tileHere.type === "oasis" ? "#2ecc71" : "#8e44ad",
+                        background: tileHere.type === "oasis" ? "#2ecc71" : "#e74c3c",
                         border: "2px solid white",
                         boxShadow: "0 2px 4px rgba(0, 0, 0, 0.4)",
                         zIndex: 20
                       }}
-                    >
-                      {tileHere.type === "oasis" ? "☀️" : "🌙"}
-                    </div>
+                    />
                   )}
                   {/* Tile Number */}
                   <div style={{
@@ -1296,7 +1290,14 @@ export default function Game() {
                       boxShadow: selectedTileType === "oasis" ? "0 0 0 3px var(--gold-darker)" : "0 3px 6px rgba(0,0,0,0.3)"
                     }}
                   >
-                    <div style={{ fontSize: "24px" }}>☀️</div>
+                    <div style={{
+                      width: "20px",
+                      height: "20px",
+                      borderRadius: "50%",
+                      background: "#2ecc71",
+                      border: "2px solid white",
+                      margin: "0 auto 4px auto"
+                    }} />
                     Oasis
                     <div style={{ fontSize: "12px", fontWeight: "normal" }}>+1 forward</div>
                   </button>
@@ -1314,7 +1315,14 @@ export default function Game() {
                       boxShadow: selectedTileType === "mirage" ? "0 0 0 3px var(--gold-darker)" : "0 3px 6px rgba(0,0,0,0.3)"
                     }}
                   >
-                    <div style={{ fontSize: "24px" }}>🌙</div>
+                    <div style={{
+                      width: "20px",
+                      height: "20px",
+                      borderRadius: "50%",
+                      background: "#e74c3c",
+                      border: "2px solid white",
+                      margin: "0 auto 4px auto"
+                    }} />
                     Mirage
                     <div style={{ fontSize: "12px", fontWeight: "normal" }}>-1 backward</div>
                   </button>
