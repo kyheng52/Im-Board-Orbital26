@@ -1,7 +1,7 @@
 const COLORS = ["yellow", "green", "purple", "red", "blue"];
 const DICE_VALUES = [1, 1, 2, 2, 3, 3];
 
-// Creates a deep copy of the game state so simulations do not alter the real state
+// Creates  deep copy of the game state so simulations dont alter the real state
 function cloneState(state) {
     return {
         board: state.board.map(tile => [...tile]),
@@ -28,8 +28,7 @@ function cloneState(state) {
     };
 }
 
-// Mirrors applySpectatorTileEffect in gameState.js: bumps the top camel of a stack that
-// landed exactly on a spectator tile one further space, paying the tile's owner a coin.
+// Mirrors applySpectatorTileEffect in gameState.js, bumps the top camel of a stack that landed exactly on a spectator tile one further space, paying the tile's owner a coin.
 function applySpectatorTileEffect(state, position, tile) {
     const stack = state.board[position];
     if (stack.length === 0) return;
@@ -63,7 +62,7 @@ function isGameOver(board) {
     return board[board.length - 1].length > 0;
 }
 
-// Scores all round bets, resets the dice pool, and resets betting cards for the next leg.
+// Scores all round bets, and resets the dice pool, and resets betting cards for the next leg.
 function applyEndRound(state) {
     const ranking = [];
     for (let pos = state.board.length - 1; pos >= 0; pos--) {
@@ -171,16 +170,14 @@ function getAvailableActions(state) {
     return actions;
 }
 
-// chance the bot just picks a random legal move instead of running the numbers,
-// this is basically the whole difference between easy/medium/hard bots
+// chance the bot just picks a random legal move instead of running the numbers. The bot difficulty determined by the mistake rate.
 const MISTAKE_CHANCE = {
     easy: 0.5,
     medium: 0.2,
     hard: 0
 };
 
-// Uses Monte Carlo sampling to find the action with the highest average coin gain for the bot.
-// difficulty controls how often it ignores that and just does something random instead
+// Uses Monte Carlo sampling to find the action with the highest average coin gain for the bot. difficulty controls how often it ignores that and just does something random instead
 function selectBestAction(state, botId, difficulty = "hard", iterations = 600) {
     const actions = getAvailableActions(state);
     if (actions.length === 0) return { type: 'roll' };

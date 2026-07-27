@@ -14,8 +14,7 @@ const firebaseConfig = {
 // Single Firebase app instance shared across the module.
 const app = initializeApp(firebaseConfig)
 
-// auth used for sign-in, sign-out, and listening to auth state changes
-// inMemoryPersistence ensures each tab has its own isolated auth state.
+// auth used for sign-in, sign-out, and listening to auth state changes inMemoryPersistence ensures each tab has its own isolated auth state.
 export const auth = getAuth(app)
 setPersistence(auth, inMemoryPersistence)
 

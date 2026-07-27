@@ -5,8 +5,7 @@ import { auth } from "./firebase"
 
 interface AuthContextType {
   user: User | null
-  // true while Firebase is resolving the persisted session on first load
-  // consumers should show a loading state instead of flashing the login page.
+  // true while Firebase is resolving the persisted session on first load consumers should show a loading state instead of flashing the login page.
   loading: boolean
 }
 

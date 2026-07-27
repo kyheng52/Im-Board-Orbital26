@@ -9,9 +9,6 @@ const APP_CERTIFICATE = process.env.AGORA_APP_CERTIFICATE;
 
 const TOKEN_LIFETIME = 3600;
 
-// GET /api/agora/token?roomId=xyz
-// gives back a fresh agora token for the given room so the frontend can join the voice channel.
-// the room id doubles as the agora channel name, keeps things simple.
 router.get("/token", async (req, res) => {
   if (!APP_ID || !APP_CERTIFICATE) {
     // most likely someone forgot to fill in the certificate in .env
@@ -37,8 +34,7 @@ router.get("/token", async (req, res) => {
     const now = Math.floor(Date.now() / 1000);
     const privilegeExpireTime = now + TOKEN_LIFETIME;
 
-    // using the firebase uid as the agora account so we don't need to keep a
-    // separate mapping of user -> numeric agora id anywhere
+    // using the firebase uid as the agora account so we don't need to keep a separate mapping of user to numeric agora id anywhere
     const token = RtcTokenBuilder.buildTokenWithUserAccount(
       APP_ID,
       APP_CERTIFICATE,

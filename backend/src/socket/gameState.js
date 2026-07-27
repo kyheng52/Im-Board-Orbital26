@@ -174,8 +174,7 @@ function rollDice(roomId, socketId) {
             state.board[newPos].push(...camelsToMove);
         }
 
-        // Spectator tile: if the stack landed exactly on a placed tile, bump the top camel
-        // one further space and pay the tile's owner a coin. Doesn't chain further.
+        // Spectator tile: if the stack landed exactly on a placed tile, bump the top camel one further space and pay the tile's owner a coin. Doesn't chain further.
         const tile = state.spectatorTiles[newPos];
         if (tile && newPos !== currentPos) {
             tileEffect = applySpectatorTileEffect(state, newPos, tile);
@@ -226,9 +225,7 @@ function rollDice(roomId, socketId) {
 }
 
 // Places (or relocates) a player's spectator tile on the board as their turn action.
-// A player may only have one tile on the board at a time; placing a new one first
-// removes their old one. Tiles cannot go on occupied spaces, the start/finish spaces,
-// or spaces adjacent to another tile already on the track.
+// A player may only have one tile on the board at a time; placing a new one first removes their old one. Tiles cannot go on occupied spaces, the start/finish spaces, or spaces adjacent to another tile already on the track.
 function placeSpectatorTile(roomId, socketId, position, type) {
     if (!gameStates[roomId]) return null;
     const state = gameStates[roomId];
@@ -508,7 +505,6 @@ function endRound(roomId) {
     // Spectator tiles are returned to their owners at the end of each leg
     state.spectatorTiles = {};
 
-    // DON'T reset board - camels stay in their positions for next round
 
     return results;
 }
